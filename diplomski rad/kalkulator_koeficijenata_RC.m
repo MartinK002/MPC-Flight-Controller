@@ -11,10 +11,9 @@ b_w = 146.7e-2;
 LAMBDA_m = 0;
 l_0w = 31e-2;
 C_Lmax = 1.45;
-h = 2.5e-2; % visina h u odnosu na krilo
+h = -2.5e-2; % visina h u odnosu na krilo (+ il -?*********)
 d_exit = 2.3e-2;
 C_Lspooky = 0.473;
-%l_cw = 1.802; % što???
 D_B = 10.9e-2; % visina aviona 
 ni_pk = 0;
 
@@ -24,7 +23,7 @@ tgLAMBDA_LE = (c_rw-c_tw)/b_w;
 LAMBDA_LE = atan(tgLAMBDA_LE);
 tgLAMBDA_025 = tgLAMBDA_LE - 0.25*(c_rw - c_tw)/(b_w/2);
 LAMBDA_025 = atan(tgLAMBDA_025);
-tgLAMBDA_t = tgLAMBDA_LE - 0.4*(c_rw - c_tw)/(b_w/2);
+tgLAMBDA_t = tgLAMBDA_LE - 0.3*(c_rw - c_tw)/(b_w/2);
 LAMBDA_t = atan(tgLAMBDA_t);
 tgLAMBDA_HL = tgLAMBDA_LE - (1-0.2)*(c_rw - c_tw)/(b_w/2);
 LAMBDA_HL = atan(tgLAMBDA_HL);
@@ -72,9 +71,9 @@ V_k2 = d_e^2 * pi * h_k2;
 V_k3 = pi/3 * h_k3 * (d_e^2 + d_straznji^2 + d_straznji*d_e);
 V_B = V_k1 + V_k2 + V_k3;
 %!!!PROVJERI!!!
-S_k1 = pi*((d_e/2)^2 + (d_prednji/2)^2 + (d_e/2 + d_prednji/2)*sqrt(h_k1^2 + (d_e/2 - d_prednji/2)^2));
-S_k2 = d_e^2*pi/4 * h_k2;
-S_k3 = pi*((d_e/2)^2 + (d_straznji/2)^2 + (d_e/2 + d_straznji/2)*sqrt(h_k3^2 + (d_e/2 - d_straznji/2)^2))
+S_k1 = pi*((d_e/2 + d_prednji/2)*sqrt(h_k1^2 + (d_e/2 - d_prednji/2)^2));
+S_k2 = (d_e*pi)*h_k2;
+S_k3 = pi*((d_e/2 + d_straznji/2)*sqrt(h_k3^2 + (d_e/2 - d_straznji/2)^2));
 S_B = S_k1 + S_k2 + S_k3;
 
 % HORIZONTALNI REP
@@ -102,7 +101,7 @@ S_hpravo = (40e-2) * c_th; % zap je krivo izracunato za C_D, ZAMIJENI S S_Hpravo
 A_h = (40e-2)^2/S_hpravo;
 
 % VERTIKALNI REP
-c_rv = 22e-2;
+c_rv = 23e-2;
 c_tv = 9.2e-2;
 l_0v = 78.5e-2;
 LAMBDA_LEv = 40*d2r;
@@ -116,7 +115,7 @@ S_v = (c_rv + c_tv)/2 * b_v/2;
 % Vitkost
 A_v = (b_v)^2/(2*S_v);
 % Tetiva i apscisa
-c_Av = 0.1647;
+c_Av = 0.1647;      % izračunato preko integralne relacije: 1/S_v * \int_{0}^{b_v} { c(y) = -0.8y + c_tv } dy
 x_Av =b_v*(1 + 2*lambda_vertikalno)/(6*(1+lambda_vertikalno))*tgLAMBDA_LEv;
 
 % NACA 0009
@@ -131,11 +130,11 @@ LAMBDA_tv = atan(tgLAMBDA_tv);
 tgLAMBDA_mv = tgLAMBDA_LEv - 0.5*(c_rv-c_tv)/(b_v/2);
 LAMBDA_mv = atan(tgLAMBDA_mv);
 
-% ZRAKOPLOV
-b = 8.768;
-c_0 = 1.941;
-l_0 = 1.365;
-l_m = 1.72;
+% ZRAKOPLOV 
+b = 156e-2;
+c_0 = c_tw;
+l_0 = l_0w;
+l_m = 37.5e-2; % PROMIJENITI PO POTREBI
 lambda_0 = c_tw/c_0;
 % Površina krila sa podtrupnim dijelom
 S_ref = 2*(c_0 + c_tw)/2 * b/2;
@@ -147,18 +146,19 @@ c_A0 = 4/3 * S_ref/b * (1 - lambda_0/(lambda_0 + 1)^2);
 l_A0 = l_0 + x_A0;
 h_m0 = l_m - l_A0;
 
-V = 45; % brzina leta m/s
+V = 5; % brzina leta m/s PROMJENA PO POTREBI
 AR0 = b^2/S_ref;
 Ma = V/340;
 % OSWALDOV KOEFICIJENT OTPORA
-e = 0.6;
+e = 1.78*(1-0.045*AR0^0.68)-0.64;
 K = 1/(e*pi*AR0);
 ni = 1.46e-5;
 %% OTPOR
 
 % Radi krila
 Re = V*c_A0/ni;
-c_fploce = 3.91/(log(Re))^2.58;
+% c_fploce = 3.91/(log(Re))^2.58;
+c_fploce = 1.3/sqrt(Re);
 F_F = (1 + 0.6*t_bar65/x_tbar65 + 100*t_bar65^4);
 F_Ma = 1;
 c_d = F_F * F_Ma * 2 * c_fploce;
@@ -166,52 +166,54 @@ F_S = (cos(LAMBDA_t))^0.28;
 C_DfW = S_w/S_ref * c_d * F_S;
 
 % Radi tijela       *** tu ima stvari koje su nebitne za moj avion
-Re = V*L_B/ni;
+Re = V*L_B/ni;  % iako je 1e5, zbog elise bi trebalo bit turbulentno ***
 c_fploce = 3.91/(log(Re))^2.58;
 f = L_B/d_e;
 F_F = 1 + 60/(f^3) + f/400;
-F_F = F_F * 1.1 * 1.3;
+F_F = F_F * 1.3; % 10% ne treba jer nema kabine
 F_Ma = 1;
 C_DfB = S_B/S_ref * c_fploce * F_F * F_Ma;
-S_front = 0.3;
-C_VB = 0.07 * S_front/S_ref;
+% S_front = 0.3;
+% C_VB = 0.07 * S_front/S_ref; nebitno jer nema kabine
 C_p = 0.139 + 0.419*(Ma - 0.161)^2;
-S_base = 0.3^2*pi/4;
+S_base = d_straznji^2*pi/4;
 C_Dbase = C_p*S_base/S_ref;
 
-C_DB = C_DfB + C_VB + C_Dbase;
+C_DB = C_DfB + C_Dbase;
 
 % Horizontalni rep
-Re = sqrt(0.95)*V*c_rh/ni;
-c_fploce = 3.91/(log(Re))^2.58;
+Re = sqrt(0.95)*V*c_rh/ni; 
+%c_fploce = 3.91/(log(Re))^2.58;
+c_fploce = 1.3/sqrt(Re);
 F_F = 1.1 * (1 + 0.6*t_bar9/x_tbar9 + 100*t_bar9^4);
 c_d = 2*c_fploce*F_Ma * F_F;
 F_S = 1;
 
-C_Dfh = S_h/S_ref*c_d*F_S;
+C_Dfh = S_hpravo/S_ref*c_d*F_S;
 
 % Vertikalni rep    % bilo bi pametno svejedno racunat za moj avion
 Re = V*c_Av/ni;
-c_fploce = 3.91/(log(Re))^2.58;
+c_fploce = 1.3/sqrt(Re);
+F_F = 1.1 * (1 + 0.6*t_bar9/x_tbar9 + 100*t_bar9^4);
 c_d = 2*c_fploce*F_Ma * F_F;
 F_S = (cos(LAMBDA_tv))^0.28;
 C_DfV = S_v/S_ref*c_d*F_S;
 
-% Podvoz
-S_front = 0.09;
-S_noge = 0.015;
-C_Dkotac = 3*(0.25*S_front/S_ref + 1.2*S_noge/S_ref);
+% Podvoz    - nema ga
+% S_front = 0.09;
+% S_noge = 0.015;
+% C_Dkotac = 3*(0.25*S_front/S_ref + 1.2*S_noge/S_ref);
 
 % Ukupni otpor
-C_D0 = C_DfW + C_DB + C_Dfh + C_DfV + C_Dkotac
+C_D0 = C_DfW + C_DB + C_Dfh + C_DfV
 
 %% Normalna sila i moment propinjanja
 
 % Krilo
 beta = sqrt(1-Ma^2);
-
+% AR*beta = -7.5223, lambda = 1, 
 C_LalfaW = 2*pi*AR / ( 2 + sqrt( 4 + (2*pi*AR/c_lalfa65)^2 * (1 + tan(LAMBDA_m)^2) ) );
-h_cbar = 0.24;% 2-8
+h_cbar = 0.24;% 2-8 otprilike konvergira ka 0.25, ali nek je 0.24 jer je krivulja dosta 'ispod'
 d_bar = d_e/b;
 K_BW = 1 + 3*d_bar - lambda_krilo*d_bar*(1-d_bar);
 k_WB = ((1+0.41*d_bar)/(1+d_bar))^2*K_BW;
@@ -228,7 +230,7 @@ C_mBW = vpa(collect(C_mBW, [alfa1, i_w]),3);
 
 % Tijelo
 
-K_f = 0.56; % iz 3-18
+K_f = 0.85; % iz 3-18 za 0.369
 C_mB = K_f*W_B^2*L_B/(c_Aw*S_ref)*alfa1;
 C_mB = vpa(C_mB,3);
 
@@ -250,17 +252,17 @@ h_calfabar = (h_0h + 0.23*c_th)/c_Aw;
 d_bar = d_exit/b_h;
 K_Bh = 1 + 3*d_bar - lambda_horizontalno*d_bar*(1-d_bar);
 k_WB = ((1+0.41*d_bar)/(1+d_bar))^2*K_Bh;
-C_ldeltaprof = 3.60; % 2-14
+C_ldeltaprof = 4.655; % 2-14 4.75,4.56 - - - interpolirano 4.655
 C_Ndeltah = 0.9*(C_Nalfah/c_lalfa9)*C_ldeltaprof*cos(0)*Kf;
 C_Ndeltah = vpa(C_Ndeltah, 3);
-C_NhB = 0.98*0.85*S_hpravo/S_ref*(C_Nalfah*(K_Bh*alfa_h + k_WB*i_h)+C_Ndeltah*dm);
+C_NhB = 0.98*S_hpravo/S_ref*(C_Nalfah*(K_Bh*alfa_h + k_WB*i_h)+C_Ndeltah*dm); % maknuto 0.85, nema slota
 C_NhB = vpa(C_NhB,3);
-C_NhB_krilo = 0.98*0.85*S_hpravo/S_ref*(C_Nalfah*(K_Bh*alfa_h + k_WB*i_h));
+C_NhB_krilo = 0.98*S_hpravo/S_ref*(C_Nalfah*(K_Bh*alfa_h + k_WB*i_h));
 C_NhB_krilo = vpa(C_NhB_krilo,3);
 C_NhB_kormilo = 0.98*0.85*S_hpravo/S_ref*(C_Ndeltah*dm);
 C_NhB_kormilo = vpa(C_NhB_kormilo,3);
 
-x_delta_c = 0.45; % 2-17
+x_delta_c = 0.44; % 2-17, nema procjepa
 h_cdeltabar = (h_0h + c_th*x_delta_c)/c_Aw;
 %C_mhB = -(0.218*alfa1 + 0.447*i_h - 0.251*i_w - 0.0131)*(h_calfabar-h_mbar1) - 0.216*Kf*dm*(h_cdeltabar-h_mbar1); 
 C_mhB = -C_NhB_krilo*(h_calfabar-h_mbar1) - C_NhB_kormilo*(h_cdeltabar-h_mbar1);
@@ -274,7 +276,7 @@ C_N = vpa(C_N, 3)
 C_m = C_mBW + C_mB + C_mhB;
 C_m = vpa(collect(C_m,[alfa1, i_h, i_w, dm]),3)
 
-
+% ** tu smo stali 
 %% Bočna sila i moment skretanja
 
 % Vertikalni rep
