@@ -1,7 +1,7 @@
 clc
 clear
 %% Skripta za izračun aerodinamičkih koeficijenata letjelice
-syms alfa1 beta1 i_w i_h h_mbar1 Kf Kfn Kfl dm dl dn p_star r_star
+syms alfa1 beta1 i_w i_h h_mbar1 Kf Kfn Kfl dm dl dn p_star r_star C_L
 r2d = 180/pi;
 d2r = r2d^(-1);
 %% Geometrija
@@ -67,7 +67,7 @@ h_k1 = 12e-2;
 h_k2 = 33e-2;
 h_k3 = 46.5e-2;
 V_k1 = pi/3 * h_k1 * (d_prednji^2 + d_e^2 + d_prednji*d_e);
-V_k2 = d_e^2 * pi * h_k2;
+V_k2 = d_e^2 * pi/4 * h_k2;
 V_k3 = pi/3 * h_k3 * (d_e^2 + d_straznji^2 + d_straznji*d_e);
 V_B = V_k1 + V_k2 + V_k3;
 %!!!PROVJERI!!!
@@ -282,22 +282,23 @@ C_m = vpa(collect(C_m,[alfa1, i_h, i_w, dm]),3)
 % Vertikalni rep
 
 C_Nalfav = 2*pi*A_v / ( 2 + sqrt( 4 + (2*pi*A_v/c_lalfa9)^2 * (1 + tan(LAMBDA_mv)^2) ) );
-C_ldeltaprof = 4.40; % 2-14
-C_Ndeltav = 0.9*0.9*(C_Nalfav/c_lalfa9)*C_ldeltaprof*Kfn;
+C_ldeltaprof = 4.65; % 2-14
+C_Ndeltav = 0.9*(C_Nalfav/c_lalfa9)*C_ldeltaprof*cos(LAMBDA_mv)*Kfn; % nema slota pa samo 0.9
 C_Ndeltav = vpa(C_Ndeltav,3);
-y_cbar = 0.44; % 2-9 interpolacija
-x_1 = 1.545; %max visina VS
-x_2 = 1.362;% min visina VS
+y_cbar = 0.4274; % 2.12 interpolacija među lambda 0 i 0.5
+h_cbarv = 0.2743; % 2-9 interpolacija lambda 0.4, Am = 0.8106, Abeta = -1.9874 0.2743
+x_1 = 18e-2; % max visina VS
+x_2 = 15.8e-2; % min visina VS
 r_v = x_1 - x_2;
 z_c = r_v + b_v/2*y_cbar;
-l_cv = l_0v + x_Av + c_Av*h_cbar;
-x_delta_c = 0.43; % 2-17
+l_cv = l_0v + x_Av + c_Av*h_cbarv;
+x_delta_c = 0.42; % 2-17
 l_deltav = l_0v + x_Av + c_Av*x_delta_c;
 d_vbar = (x_1-x_2)/x_1;
 K_VB = 1 + 3*d_vbar - lambda_vertikalno*d_vbar*(1-d_vbar);
 
 % Skretanje struje
-K_SS = 1; % moze bit drugacije za moj avion
+K_SS = 0.85; % pretpostavljeno prema knjizi
 
 % Bočna sila zrakoplova
 
@@ -314,24 +315,27 @@ C_Y = vpa(C_Y,3)
 l_cw = l_Aw + h_cbar*c_Aw;
 B_1 = tgLAMBDA_025/(AR0 + 4*cos(LAMBDA_025))*(cos(LAMBDA_025) - AR0/2 - AR0^2/(8*cos(LAMBDA_025)));
 B_2 = 6*sin(LAMBDA_025)^2/(AR0*cos(LAMBDA_025)*(AR0+4*cos(LAMBDA_025)));
-C_nbetaW = C_Lspooky^2/(pi*AR0)*(1/4 - B_1 - B_2*(l_cw-l_m));
-C_nbetaB = -1.3*18.25*D_B/(S_ref*b*W_B);
+C_nbetaW = C_L^2/(pi*AR0)*(1/4 - B_1 - B_2*(l_cw-l_m));
+C_nbetaW = vpa(C_nbetaW, 3);
+C_nbetaB = -1.3*V_B*D_B/(S_ref*b*W_B); % nije ko C_mB
 C_nbetav = -C_Ybetav*(l_cv-l_m)/b;
 C_nbeta = C_nbetaW + C_nbetaB + C_nbetav;
 C_np = -C_Yp*(l_cv-l_m)/b;
 C_nr = -C_Yr*(l_cv-l_m)/b;
 
-y_cWbar = 0.439; % 2-12
+y_cWbar = 0.46; % 2-12 lambda 1, Abeta = -7.5223, Am = 0, ne vidi se na dijagramu
 y_c = W_B/2 + b_w/2*y_cWbar;
 y_l = (y_in+y_out)/2;
 c_yin = c_rw + (c_tw-c_rw)/(b_w/2 - 0) * (y_in-W_B/2); % cord na početku krilaca
-S_e = (c_yin + c_tw)/2 * (b_w/2 - (y_in-W_B/2)); % površina dijela krila s krilcima (polovica)
-y_e = (b_w/2 - (y_in-W_B/2))/2 + (y_in); % udaljenost do polovice povrsine s krilcima
-C_ldeltaprof = 3.75; % 2-14
+%S_e = (c_yin + c_tw)/2 * (b_w/2 - (y_in-W_B/2)); % površina dijela krila s krilcima (polovica)
+S_e = (y_out-y_in)*c_yin;
+%y_e = (b_w/2 - (y_in-W_B/2))/2 + (y_in); % udaljenost do polovice povrsine s krilcima
+y_e = y_in + (y_out-y_in)/2;
+C_ldeltaprof = 3.625; % 2-14
 C_ldeltal = cos(LAMBDA_LE)*2*S_e/S_ref*y_e/b*C_ldeltaprof*Kfl;
 C_ldeltal = vpa(C_ldeltal,3);
 
-C_ndeltal = -2*K*C_Lspooky*C_ldeltal*y_c/y_l;
+C_ndeltal = -2*K*C_L*C_ldeltal*y_c/y_l;
 C_ndeltal = vpa(C_ndeltal,3);
 C_ndeltan = -C_Ydeltan*(l_deltav-l_m)/b;
 C_ndeltan = vpa(C_ndeltan,3);
@@ -342,20 +346,23 @@ C_n = vpa(C_n,3)
 
 %% Moment valjanja
 C_lbetani = -S_w/S_ref*C_LalfaW*y_c/b*ni_pk;
-C_lbetaCL = -S_w/S_ref*sin(LAMBDA_025)*y_c/b*C_Lspooky;
+C_lbetaCL = -S_w/S_ref*sin(LAMBDA_025)*y_c/b*C_L;
 C_lbetazwhat = 1.2*sqrt(AR)*(D_B+W_B)/b*h/b;
 C_lbetaw = C_lbetani + C_lbetaCL + C_lbetazwhat;
+C_lbetaw = vpa(C_lbetaw,3);
 
 C_lbetav = -K_SS*S_v/S_ref*C_Nalfav*abs(z_c)/b;
+C_lbetav = vpa(C_lbetav, 3);
 C_lbeta = C_lbetaw + C_lbetav;
+C_lbeta = vpa(C_lbeta,3);
 
 C_NalfaW = 2*pi*AR0 / ( 2 + sqrt( 4 + (2*pi*AR0/c_lalfa65)^2 * (1 + tan(LAMBDA_m)^2/(beta^2)) ) );
-f1 = 0.046; %4-14
+f1 = 0.0641; %4-14 lambda = 1, Abeta = - 8, Am = 0, prelazi prek ekrana
 lambda_podtrupno = c_rw/c_0;
 S_podtrupno = (c_0+c_rw)*W_B;
 ARpodtrupno = W_B^2/S_podtrupno;
 C_NalfaW0 = 2*pi*ARpodtrupno / ( 2 + sqrt( 4 + (2*pi*ARpodtrupno/c_lalfa65)^2 * (1 + tan(LAMBDA_m)^2/(beta^2)) ) );
-f2 = 0.031; %4-14
+f2 = 0.034; %4-14 lambda = 1, Am = 0, Abeta = -0.2564
 C_lp = -1/(b^2*S_ref)*( S_ref*b^2*C_NalfaW*f1 -  S_podtrupno*W_B^2*C_NalfaW0*f2 );
 C_lr = C_NWB/6 + C_Yr*abs(z_c)/b;
 C_lr = vpa(C_lr,3);
