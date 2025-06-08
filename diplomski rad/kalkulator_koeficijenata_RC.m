@@ -1,7 +1,7 @@
 clc
 clear
 %% Skripta za izračun aerodinamičkih koeficijenata letjelice
-syms alfa1 beta1 i_w i_h h_mbar1 Kf Kfn Kfl dm dl dn p_star r_star C_L
+syms alfa1 beta1 i_w i_h h_mbar1 Kf Kfn Kfl dm dl dn p_star r_star C_L alfa_dot q
 r2d = 180/pi;
 d2r = r2d^(-1);
 %% Geometrija
@@ -108,7 +108,7 @@ LAMBDA_LEv = 40*d2r;
 tgLAMBDA_LEv = tan(LAMBDA_LEv);
 b_v = (16e-2)*2;
 lambda_vertikalno = c_tv/c_rv;
-
+c_deltan_c = ((c_rv/4e-2)^-1 + (c_tv/4e-2)^-1)/2;
 % Izložena površina
 S_v = (c_rv + c_tv)/2 * b_v/2;
 
@@ -238,7 +238,7 @@ C_mB = vpa(C_mB,3);
 K_A = 1/AR0 - 1/(1+AR0^1.7);
 K_lambda = (10-3*lambda_krilo)/7;
 l_chcw = l_0h + c_th/4 - (l_Aw + c_Aw/4);
-K_H = (1 - h/b)/(l_chcw/(b/2))^(1/3);
+K_H = (1 - abs(h)/b)/(l_chcw/(b/2))^(1/3);
 depsdalfa = 4.44*(K_A*K_lambda*K_H*sqrt(cos(LAMBDA_025)))^1.19;
 
 % Horizontalni rep
@@ -374,7 +374,13 @@ C_ldeltan = vpa(C_ldeltan, 3);
 C_l = C_lbeta*beta1 + C_lp*p_star + C_lr*r_star + C_ldeltal*dl + C_ldeltan*dn;
 C_l = vpa(C_l, 3)
 
+%% NESTACIONARNI GRADIJENTI Z i m
 
+C_Nalfadot = -0.98 * S_hpravo/S_ref * C_Nalfah * depsdalfa * (l_chcw)/c_Aw
+C_malfadot = C_Nalfadot * (l_chcw + l_cw - l_m)/c_Aw
+
+C_Nq = -0.98 * S_hpravo/S_ref * C_Nalfah * (l_chcw + l_cw - l_m)/c_Aw
+C_mq = C_Nq * (l_chcw + l_cw - l_m)/c_Aw
 
 %% PITANJA
 
@@ -392,3 +398,16 @@ C_l = vpa(C_l, 3)
 % koje karakteristične veličine da koristim za izračun pojedinih sila iz
 % koeficijenata? x
 % Prijedlog za pojednostavljenje modela? x 
+
+%% ekstra pitanja
+
+% komentari na koeficijente - čine li se vrijednosti OK?
+% linija 241 - uvrstio negativni h jer se rep nalazi ispod krila, je li to ok?
+% trebaju li se ovi c-ovi rotirati?
+% pitanja za ograničavanje varijabli stanja - koje treba ograničiti?
+% koliko često uzorkovati stanja aviona?
+% maksimalni napadni kut: koji iznos uzeti za ograničenje (da ne bi došlo do loma
+% uzgona?
+
+% CD računati u ovisnosti o Re ili uzeti najveći očekivani Re i s time
+% raditi?
