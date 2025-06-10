@@ -44,8 +44,13 @@ r_pos = [x_pos;y_pos;z_pos];
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
 S_ref =  0.3042; % referentna površina m^2
 b = 156e-2; % raspon krila m
+Ix = 0.0725;
+Iy = 0.0504;
+Iz = 0.1216;
 I = diag([Ix Iy Iz]); % matrica inercije kg m^2
-I_inv = inv(I); % inverz matrice inercije
+I_inv =  [13.7952         0          0;
+         0           19.8350         0;
+         0                0    8.2238]; % inverz matrice inercije
 c_Aw = 0.1950; % duljina tetive krila m
 rho = 1.225; % gustoća zraka kg m^-3
 r_T = 1e-2; % krak sile potiska od CoM PROVJERI!!!
