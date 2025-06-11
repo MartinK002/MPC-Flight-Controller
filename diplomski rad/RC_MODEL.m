@@ -7,15 +7,15 @@ function dx = RC_MODEL(U,alfa_dot,x)
 %                   eulerovi kutevi: fi, theta, psi
 
 
-% ZA DORADITI: dodati fizikalne parametre u formule za koeficijente momenata i sila*
-%              izračunati normalizirani položaj težišta h_mbar***
-%              izračunati sve s _star u nazivu*** osim alfa dot
-%              provesti izračun K_f-ova***** POTREBNO PROVJERITI RASPONE
+% ZA DORADITI: -dodati fizikalne parametre u formule za koeficijente momenata i sila*
+%              -izračunati normalizirani položaj težišta h_mbar***
+%              -izračunati sve s _star u nazivu***
+%              -provesti izračun K_f-ova***** POTREBNO PROVJERITI RASPONE
 %              GIBANJA ZA SVA KRILCA; STAVLJENO 20° ZA SVE
-%              modelirati potisak***** POTREBNO BOLJE MODELIRATI
-%              izračunati matricu inercije
-%              dodati utjecaj C_D0 na alfa *****
-%              provjeriti jesu li odabrane sve dobre normirane veličine!!!!!
+%              -modelirati potisak***** POTREBNO BOLJE MODELIRATI
+%              -izračunati matricu inercije
+%              -dodati utjecaj C_L na C_D *****
+%              -provjeriti jesu li odabrane sve dobre normirane veličine!!!!!
 %              
                
 %% Definiranje varijabli stanja i upravljačkih varijabli
@@ -45,23 +45,23 @@ m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
 S_ref =  0.3042; % referentna površina m^2
 b = 156e-2; % raspon krila m
 Ix = 0.0725;
-Iy = 0.0504;
-Iz = 0.1216;
+Iy = 0.0342;
+Iz = 0.1053;
 I = diag([Ix Iy Iz]); % matrica inercije kg m^2
-I_inv =  [13.7952         0          0;
-         0           19.8350         0;
-         0                0    8.2238]; % inverz matrice inercije
+I_inv =  [13.7940         0          0;
+         0           29.2722         0;
+         0                0    9.4926]; % inverz matrice inercije
 c_Aw = 0.1950; % duljina tetive krila m
 rho = 1.225; % gustoća zraka kg m^-3
 r_T = 1e-2; % krak sile potiska od CoM PROVJERI!!!
-i_w = -2*d2r; i_h = 0*d2r; % postavni kutevi horizontalnog i glavnog krila
+i_w = -2*d2r; i_h = 0*d2r; % postavni kutevi horizontalnog i glavnog krila PROVJERI!!!
 h_mbar = 0.3333; % (l_m-l_Aw)/c_Aw % normalizirani položaj CoM
 
 
 %% Momenti, sile (aerodinamičke i pogonske)
 
 % bezdimenzijski parametri, postavni kutevi, koeficijenti nelinearnosti
-Va = norm([u;v;w],2);   % airspeed
+Va = max(norm([u;v;w],2), 1e-4);   % airspeed, dodan 1e-4 da se ne dijeli s 0
 alfa = atan2(w,u);      % napadni kut
 beta = atan2(v, sqrt(u^2 + w^2));   % kut klizanja
 Q = rho*Va^2/2;         % dinamički tlak
@@ -69,7 +69,7 @@ Q = rho*Va^2/2;         % dinamički tlak
 p_star = p/(Va/b);
 r_star = r/(Va/b);
 q_star = q/(Va/c_Aw);
-alfa_dot_star = alfa_dot/(Va/c_Aw); % mjeriti i računati!
+alfa_dot_star = alfa_dot/(Va/c_Aw); 
 
 % koeficijenti nelinearnosti
 delta_interp = linspace(10, 20, 4);
@@ -121,7 +121,7 @@ C_l = 0.596*Kfl*dl - 0.3*p_star - 0.0175*beta + 0.00665*Kfn*dn + r_star*(0.825*a
 
 C_K = (C_Y + C_D*sin(beta))/cos(beta);  % izračun bočne sile u aerodinamičkom sustavu
 C_X = -C_D*cos(alfa)*cos(beta) - C_K*cos(alfa)*sin(beta) + C_N*sin(alfa);  % izražun C_X preko definicijske jednadžbe
-C_Ft =[-C_X; C_Y; -C_N]; % [C_X, C_Y, C_Z] C_N = C_N za mene
+C_Ft =[-C_X; C_Y; -C_N]; % [C_X, C_Y, C_Z] C_L = C_N za mene
 
 
 % Rezultantna sila i pogonska sila
@@ -161,8 +161,8 @@ omega_tilda = [0 -r q;
                r  0 -p;
               -q  p  0];
 
-
-v_tdot = 1/m * R + 1/m * F + R_t2NED'*[0;0;9.81] - omega_tilda*V_t;
+g_NED = [0; 0; 9.81];
+v_tdot = 1/m * R + 1/m * F + R_t2NED'*g_NED - omega_tilda*V_t;
 
 %% Jednadžba momenata u osima tromosti aviona
 omega_t = [p;q;r];
