@@ -10,7 +10,7 @@ h_k1 = 25.5e-2;
 h_k3 = 46.5e-2;
 
 % Cilindrični dio
-m_cil = 0.31;
+m_cil = 0.3098;
 Ix_cil = 1/2*m_cil*(R2)^2
 Iy_cil = 1/12*m_cil*(3*R2^2+h_cil^2)
 Iz_cil = Iy_cil
@@ -19,7 +19,8 @@ Iz_cil = Iy_cil
 dx = 1e-4;
 x = [0:dx:h_k1]';
 R_k1 = r1 + (R2-r1)/h_k1 .* x;
-rho_k1 = 175.88;
+% rho_k1 = 175.88;
+rho_k1 = 340.032;
 dV = pi.*R_k1.^2*dx;
 dm = rho_k1*dV;
 M_k1 = sum(dm);
@@ -35,7 +36,8 @@ Iz_k1 = Iy_k1
 dx = 1e-4;
 x = [0:dx:h_k3];
 R_k3 = R2 + (r3-R2)/h_k3 .* x;
-rho_k3 = 176.27;
+% rho_k3 = 176.27;
+rho_k3 = 74.938;
 dV = pi.*R_k3.^2*dx;
 dm = rho_k3*dV;
 M_k3 = sum(dm);
@@ -80,3 +82,5 @@ Iz = Iz_uk + 0.884*(x_cgpravo - x_cg_uk)^2 + Iz_krilo + 0.351*(x_cg_uk - x_wing_
 
 I = diag([Ix Iy Iz])
 I_inv = inv(I)
+
+x_cgtest = (M_k1*x_cgk1 + m_cil*(h_k1+h_cil/2) + M_k3*(h_k1+h_cil+x_cgk3))/(M_k1+m_cil+M_k3) % matches x_cgpravo
