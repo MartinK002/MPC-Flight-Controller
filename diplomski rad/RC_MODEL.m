@@ -1,10 +1,10 @@
-function dx = RC_MODEL(U,alfa_dot,x)
+function dx = RC_MODEL(U,X)
 %RC_MODEL(u,y) - ODE za simulaciju dinamike RC letjelice
 
-% VARIJABLE STANJA: položaj u "lokalnom" koordinatnom sustavu: x, y, z (koordinatni sustav Zemlje)
+% VARIJABLE STANJA: položaj u NED koordinatnom sustavu: x, y, z (NORTH, EAST, DOWN)
 %                   brzine u osima tromosti: u, v, w
 %                   kutne brzine u osima tromosti: p, q, r
-%                   eulerovi kutevi: fi, theta, psi
+%                   eulerovi kutevi: phi, theta, psi
 
 
 % ZA DORADITI: -dodati fizikalne parametre u formule za koeficijente momenata i sila*
@@ -21,25 +21,33 @@ function dx = RC_MODEL(U,alfa_dot,x)
 %% Definiranje varijabli stanja i upravljačkih varijabli
 d2r = pi/180;
 r2d = d2r^-1;
-x_pos = x(1);
-y_pos = x(2);
-z_pos = x(3);
-u = x(4);
-v = x(5);
-w = x(6);
-p = x(7);
-q = x(8);
-r = x(9);
-phi = x(10);
-theta = x(11);
-psi = x(12);
 
-dl = U(1); % aileron
-dm = U(2); % elevator
-dn = U(3); % rudder
+% Varijable pozicije u NED
+x_pos = X(1);
+y_pos = X(2);
+z_pos = X(3);
+
+% Linearne brzine u body sustavu
+u = X(4);
+v = X(5);
+w = X(6);
+
+% Kutne brzine u body sustavu
+p = X(7);
+q = X(8);
+r = X(9);
+
+% Eulerovi kutevi (stav)
+phi = X(10);
+theta = X(11);
+psi = X(12);
+
+% Upravljačke varijable
+dl = U(1); % aileron  +-8 deg
+dm = U(2); % elevator +-20 deg
+dn = U(3); % rudder   +-30 deg **updateaj Kf u jednom momentu
 dT = U(4); % gas
 
-r_pos = [x_pos;y_pos;z_pos];
 %% Nužni fizikalni parametri
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
 S_ref =  0.3042; % referentna površina m^2
@@ -53,23 +61,49 @@ I_inv =  [13.7940         0          0;
          0                0    9.4926]; % inverz matrice inercije
 c_Aw = 0.1950; % duljina tetive krila m
 rho = 1.225; % gustoća zraka kg m^-3
-r_T = 1e-2; % krak sile potiska od CoM PROVJERI!!!
-i_w = -2*d2r; i_h = 0*d2r; % postavni kutevi horizontalnog i glavnog krila PROVJERI!!!
+%r_T = 1e-2; % krak sile potiska od CoM PROVJERI
+i_w = 0*d2r; i_h = 0*d2r; % postavni kutevi horizontalnog i glavnog krila PROVJERI!!!
 h_mbar = 0.3333; % (l_m-l_Aw)/c_Aw % normalizirani položaj CoM
+g = 9.81;
+F_prop = 0.5*m*g*dT;
+r_krakT = [32e-2; 0; -1.5e-2]; 
+
+%% Matrice rotacije
+
+Rot_phi = [1      0        0;
+           0 cos(phi) sin(phi);
+           0 -sin(phi) cos(phi)];
+
+Rot_theta = [cos(theta)  0 -sin(theta);
+
+                   0     1     0;
+             sin(theta)  0 cos(theta)];
+
+Rot_psi = [ cos(psi) sin(psi) 0;
+           -sin(psi) cos(psi) 0;
+                0       0     1];
+
+R_NED2b = Rot_phi*Rot_theta*Rot_psi;  % rotacija iz NED u body
+R_b2NED = R_NED2b';                   % rotacija iz body u NED
 
 
 %% Momenti, sile (aerodinamičke i pogonske)
 
-% bezdimenzijski parametri, postavni kutevi, koeficijenti nelinearnosti
-Va = max(norm([u;v;w],2), 1e-4);   % airspeed, dodan 1e-4 da se ne dijeli s 0
+% bezdimenzijski parametri, koeficijenti nelinearnosti
+Va = sqrt(u^2+v^2+w^2);
 alfa = atan2(w,u);      % napadni kut
-beta = atan2(v, sqrt(u^2 + w^2));   % kut klizanja
-Q = rho*Va^2/2;         % dinamički tlak
+beta = asin(v/Va);   % kut klizanja
+Q = 0.5*rho*Va^2;         % dinamički tlak
+
+% vektori linearne i kutne brzine
+omega_b = [p;q;r];
+v_b = [u;v;w];
+
 % bezdimenzijske kutne brzine
-p_star = p/(Va/b);
-r_star = r/(Va/b);
-q_star = q/(Va/c_Aw);
-alfa_dot_star = alfa_dot/(Va/c_Aw); 
+p_star = 0.5*p/(Va/b);
+r_star = 0.5*r/(Va/b);
+q_star = 0.5*q/(Va/c_Aw);
+% alfa_dot_star = alfa_dot/(Va/c_Aw); 
 
 % koeficijenti nelinearnosti
 delta_interp = linspace(10, 20, 4);
@@ -96,91 +130,66 @@ end
 % računanje koeficijenata
 C_Nalfa = 5.36; % derivacija C_N po alfa
 
-% C_N = 5.35*alfa + 0.592*i_h + 4.37*i_w + 0.39*Kf*dm + 0.0953 - 0.5207*alfa_dot - 1.5734 * q_star;
-C_N = 5.36*alfa + 0.592*i_h + 4.38*i_w + 0.39*Kfm*dm + 0.0955 - 0.5012*alfa_dot_star - 1.5734 * q_star;
+C_N = 5.36*alfa + 0.592*i_h + 4.38*i_w + 0.39*Kfm*dm + 0.0955 - 1.5734 * q_star; % - 0.5012*alfa_dot_star;
  
-C_D = 0.0227 + 1/C_Nalfa*C_N^2; % C_N = C_N, C_Nalfa = C_Lalfa
+C_D = 0.0227 + (1/C_Nalfa) * C_N^2; % C_N = C_N, C_Nalfa = C_Lalfa
 
-% C_m = 0.0953*h_mbar - dm*(1.08*Kf - 0.332*Kf*h_mbar) + alfa*(5.35*h_mbar - 2.29) + i_w*(4.37*h_mbar - 0.44) + i_h*(0.592*h_mbar - 1.84) - 0.0616 - 1.4448*alfa_dot - 4.3654 * q_star;
-C_m = 0.0955*h_mbar - dm*(1.08*Kfm - 0.332*Kfm*h_mbar) + alfa*(5.36*h_mbar - 2.31) + i_w*(4.38*h_mbar - 0.464) + i_h*(0.592*h_mbar - 1.84) - 0.0621  - 1.3907*alfa_dot_star - 4.3654 * q_star;
+C_m = 0.0955*h_mbar - dm*(1.08*Kfm - 0.332*Kfm*h_mbar) + alfa*(5.36*h_mbar - 2.31) + i_w*(4.38*h_mbar - 0.464) + i_h*(0.592*h_mbar - 1.84) - 0.0621  - 4.3654 * q_star;  %- 1.3907*alfa_dot_star;
 
-% C_Y = 0.0593*r_star - 0.0138*p_star - 0.239*beta + 0.115*Kfn*dn;
 C_Y = 0.0593*r_star - 0.0138*p_star - 0.239*beta + 0.115*Kfn*dn;
- 
-% C_n = 0.00455*p_star - 0.0195*r_star - 0.0395*Kfn*dn + beta*(0.00995*C_N^2 + 0.0392) - 0.0453*C_N*Kfl*dl;
+
 C_n = 0.00455*p_star - 0.0195*r_star - 0.0395*Kfn*dn + beta*(0.00995*C_N^2 + 0.0392) - 0.0453*C_N*Kfl*dl;
- 
- 
-% C_l = 0.596*Kfl*dl - 0.3*p_star - 0.0175*beta + 0.00665*Kfn*dn + r_star*(0.825*alfa + 0.763*i_w + 0.0201);
+
 C_l = 0.596*Kfl*dl - 0.3*p_star - 0.0175*beta + 0.00665*Kfn*dn + r_star*(0.825*alfa + 0.763*i_w + 0.0201);
- 
 
-% R_DNY2XYZ = [cos(alfa)*cos(beta) -sin(beta) sin(alfa)*cos(beta);
-%              cos(alfa)*sin(beta)  cos(beta) sin(alfa)*sin(beta)
-%              -sin(alfa)                0          cos(alfa)];
+C_X = -C_D*cos(alfa) + C_N*sin(alfa);
+% Računanje aerodinamičkih sila
 
-C_K = (C_Y + C_D*sin(beta))/cos(beta);  % izračun bočne sile u aerodinamičkom sustavu
-C_X = -C_D*cos(alfa)*cos(beta) - C_K*cos(alfa)*sin(beta) + C_N*sin(alfa);  % izražun C_X preko definicijske jednadžbe
-C_Ft =[-C_X; C_Y; -C_N]; % [C_X, C_Y, C_Z] C_L = C_N za mene
+X = Q * S_ref * C_X;
+Y = Q * S_ref * C_Y;
+Z = Q * S_ref * -C_N;
 
+F_A = [X; Y; Z];  % ukupna aerodinamička sila
+F_T = [F_prop; 0 ; 0];  % ukupna sila propelera
+g_NED = [0; 0; g];
 
-% Rezultantna sila i pogonska sila
-R = Q * S_ref * C_Ft; % [X Y Z]';
-F = [0.8*dT*m*9.81; 0; 0]; % za početak, potisak se modelira kao 0% do 80% težine aviona
+g_b = R_NED2b * g_NED;  % rotacija g iz NED u osi aviona
 
-% Rezultantni aero moment i moment radi potiska
-L = Q * S_ref*b*C_l;
-M = Q * S_ref*c_Aw*C_m;
-N = Q * S_ref*b*C_n;
+R = F_A + F_T;          % rezultantna sila (zbroj aero i sile propelera)
 
-M_A = [L;M;N];
-M_F = [0; F*r_T; 0];
+L = Q * S_ref * C_l * b;
+M = Q * S_ref * C_m * c_Aw;
+N = Q * S_ref * C_n * b;
 
-%% Brzine u Zemaljskom koordinatnom sustavu North East Down
-V_t = [u;v;w];
-rot_psi = [cos(psi) sin(psi) 0;
-          -sin(psi) cos(psi) 0;
-          0         0        1];
+M_A = [L; M; N];  % ukupni aerodinamički moment
+% M_T = [0; F_prop*r_T; 0];  % ukupni moment radi sile potiska
+M_T = cross(r_krakT, F_T);
 
-rot_theta = [cos(theta) 0 -sin(theta);
-              0         1       0    ;
-              sin(theta) 0  cos(theta)];
-
-rot_phi = [1       0        0;
-          0    cos(phi)  sin(phi);
-          0   -sin(phi)  cos(phi)];
-
-R_t2NED = rot_psi*rot_theta*rot_phi;
-
-r_dot = R_t2NED * V_t;  % zadnja komponenta je okrenuta prema dolje kad je +!
+M_R = M_A + M_T;        % rezultantni moment (zbroj aero i momenta propelera)
 
 
-%% Jednadžba sila u osima tromosti aviona
+%% Derivacija pozicije
 
-omega_tilda = [0 -r q;
-               r  0 -p;
-              -q  p  0];
+rdot = R_b2NED * v_b;
 
-g_NED = [0; 0; 9.81];
-v_tdot = 1/m * R + 1/m * F + R_t2NED'*g_NED - omega_tilda*V_t;
+%% Translacijska jednadžba gibanja
 
-%% Jednadžba momenata u osima tromosti aviona
-omega_t = [p;q;r];
+v_bdot = (1/m)*R + g_b - cross(omega_b, v_b);
 
-%I*domega_t + omega_tilda*I*omega_t = M + M_F
-% I*domega_t = M + M_F - omega_tilda*I*omega_t
-% domega_t = I_inv*(M + M_F - omega_tilda*I*omega_t)
-domega_t = I_inv*(M_A + M_F - omega_tilda*I*omega_t);
+%% Rotacijska jednadžba gibanja
 
+omega_bdot = I_inv*(M_R - cross(omega_b, I*omega_b));
 
 %% Derivacija stava
-R_s = [1 sin(phi)*tan(theta) cos(phi)*tan(theta);
-       0       cos(phi)            -sin(phi);
-       0  sin(phi)/cos(theta)       cos(phi)/cos(theta)];
-s_dot = R_s*omega_t;
 
-%% Vraćanje vektora derivacije stanja
+R_stav = [1 sin(phi)*tan(theta) cos(phi)*tan(theta);
+         0 cos(phi) -sin(phi);
+         0 sin(phi)/cos(theta) cos(phi)/cos(theta)];
 
-dx = [r_dot; v_tdot; domega_t; s_dot];
+s_dot = R_stav * omega_b;
+
+
+%% Konačni vektor derivacija
+dx = [rdot; v_bdot; omega_bdot; s_dot];
 end
 
