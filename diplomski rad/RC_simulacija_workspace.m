@@ -1,8 +1,22 @@
 clc
 clear
-
 linewidth = 2;
 d2r = pi/180;
+
+%% Params
+m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
+S_ref =  0.3042; % referentna površina m^2
+b = 156e-2; % raspon krila m
+
+c_Aw = 0.1950; % duljina tetive krila m
+rho = 1.225; % gustoća zraka kg m^-3
+%r_T = 1e-2; % krak sile potiska od CoM PROVJERI
+i_w = 0*d2r; i_h = 0*d2r; % postavni kutevi horizontalnog i glavnog krila PROVJERI!!!
+h_mbar = 0.3333; % (l_m-l_Aw)/c_Aw % normalizirani položaj CoM
+g = 9.81;
+
+
+Tspan = 50;
 % x_pos = x(1);
 % y_pos = x(2);
 % z_pos = x(3);
@@ -28,13 +42,16 @@ phi0 = 0;   % roll
 theta0 = 0*d2r; % pitch
 psi0 = 0;   % yaw (heading)
 
-delta_m = -6*d2r;
-delta_l = 0*d2r;
+delta_m = -0.1151;
+delta_l = 0;
 delta_n = 0;
-delta_T = 0.5;
+delta_T = 0.3444;
 
-x0 = [x_pos0 y_pos0 z_pos0 u0 v0 w0 p0 q0 r0 phi0 theta0 psi0]';
-Tspan = 50;
+
+
+% x0 = [x_pos0 y_pos0 z_pos0 u0 v0 w0 p0 q0 r0 phi0 theta0 psi0]';
+% x0 =  [0         0         0   8.4166   0    1.3059  0   0   0   0   0.2618         0]';  % trim!
+x0 =  [0         0         0   9.0356   0    1.2314  0   0   0   0   0.1355         0]'; 
 
 
 res = sim('RC_SIM_MODEL.slx');
@@ -53,9 +70,16 @@ r = x(9, :);     % yaw brzina
 phi = x(10, :)*d2r^-1;   % roll
 theta = x(11, :)*d2r^-1; % pitch
 psi = x(12, :)*d2r^-1;   % yaw (heading)
+Va = sqrt(u.^2 + v.^2 + w.^2);
 
+alfa = atan2(w,u)*d2r^-1;
+beta = asin(v./Va);
 Tsim = res.t;
 U = res.U;
+
+v_x = gradient(x_pos,Tsim);
+v_y = gradient(y_pos,Tsim);
+v_z = gradient(z_pos,Tsim);
 
 %% PLOT POZICIJE
 figure(1)
@@ -124,3 +148,46 @@ subplot(133)
 plot(Tsim, psi, 'LineWidth', linewidth);
 xlabel('t [s]');
 ylabel('psi [deg]');
+
+figure(5)
+subplot(121)
+plot(Tsim, alfa, 'LineWidth', linewidth);
+xlabel('t [s]');
+ylabel('alfa [deg]');
+
+subplot(122)
+plot(Tsim, beta, 'LineWidth', linewidth);
+xlabel('t [s]');
+ylabel('alfa [deg]');
+
+figure(6)
+subplot(131)
+plot(Tsim, v_x, 'LineWidth', linewidth);
+xlabel('t [s]');
+ylabel('v_x [deg]');
+
+subplot(132)
+plot(Tsim, v_y, 'LineWidth', linewidth);
+xlabel('t [s]');
+ylabel('v_y [deg]');
+
+subplot(133)
+plot(Tsim, v_z, 'LineWidth', linewidth);
+xlabel('t [s]');
+ylabel('v_z [deg]');
+
+
+%% test
+
+
+q_star = 0.5.*q./(Va./c_Aw);
+C_N = 5.36.*alfa*d2r + 0.592*0 + 4.38*0 + 0.39*1*delta_m + 0.0955 - 1.5734 * q_star;
+Q = 0.5*rho*Va.^2;
+Z = Q.* S_ref .* -C_N;
+
+F_test = Z - 9.81*m;
+
+figure(7)
+plot(Tsim, alfa)
+
+%-1.0157

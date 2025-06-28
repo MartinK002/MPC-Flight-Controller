@@ -193,3 +193,4 @@ s_dot = R_stav * omega_b;
 dx = [rdot; v_bdot; omega_bdot; s_dot];
 end
 
+% -0.0303 - 0.5235*-2*d2r - 0.9693*dm = 0
