@@ -53,10 +53,10 @@ else
     psi0 = 0;   % yaw (heading)
     x0 = [x_pos0 y_pos0 z_pos0 u0 v0 w0 p0 q0 r0 phi0 theta0 psi0]';
     
-    delta_m = -0.1151;
+    delta_m = 0;
     delta_l = 0;
     delta_n = 0;
-    delta_T = 0.3444;
+    delta_T = 0;
 
 end
 
@@ -89,13 +89,12 @@ v_y = gradient(y_pos,Tsim);
 v_z = gradient(z_pos,Tsim);
 
 
-figure(1);
+figure(8);
 xlabel('x_pos'); ylabel('y_pos'); zlabel('z_pos');
 L = 0.5;
 
-max_axis = max( [max(x_pos) max(y_pos) max(z_pos)] );
 
-for k=1:length(Tsim)
+for k=1:100:length(Tsim)
 
     Rot_phi = [1 0 0;
                0 cos(phi(k)) sin(phi(k));
@@ -111,28 +110,28 @@ for k=1:length(Tsim)
     
     R_NED2b = Rot_phi*Rot_theta*Rot_psi;  % rotacija iz NED u body
     R_b2NED = R_NED2b';
+    T_NED2NEU = diag([1 1 -1]);
 
-    bx = R_NED2b' * [L; 0; 0];
-    by = R_NED2b' * [0; L; 0];
-    bz = R_NED2b' * [0; 0; L];
+    bx = T_NED2NEU * (R_b2NED * [L; 0; 0]);
+    by = T_NED2NEU * (R_b2NED * [0; L; 0]);
+    bz = T_NED2NEU * (R_b2NED * [0; 0; L]);
 
-    quiver3(x_pos(k), y_pos(k), z_pos(k), bx(1), bx(2), bx(3), 'r', 'LineWidth', 1.5);
+    quiver3(x_pos(k), y_pos(k), -z_pos(k), bx(1), bx(2), bx(3), 'r', 'LineWidth', 1.5);
     hold on
-    quiver3(x_pos(k), y_pos(k), z_pos(k), by(1), by(2), by(3), 'g', 'LineWidth', 1.5);
-    quiver3(x_pos(k), y_pos(k), z_pos(k), bz(1), bz(2), bz(3), 'b', 'LineWidth', 1.5);
+    quiver3(x_pos(k), y_pos(k), -z_pos(k), -by(1), -by(2), -by(3), 'g', 'LineWidth', 1.5);
+    quiver3(x_pos(k), y_pos(k), -z_pos(k), bz(1), bz(2), bz(3), 'b', 'LineWidth', 1.5);
 
-    quiver3(0, 0, 0, 1, 0, 0, 'k', 'LineWidth', 1.5);
-    quiver3(0, 0, 0, 0, 1, 0, 'k', 'LineWidth', 1.5);
-    quiver3(0, 0, 0, 0, 0, 1, 'k', 'LineWidth', 1.5);
+    % quiver3(0, 0, 0, 1, 0, 0, 'k', 'LineWidth', 1.5);
+    % quiver3(0, 0, 0, 0, 1, 0, 'k', 'LineWidth', 1.5);
+    % quiver3(0, 0, 0, 0, 0, 1, 'k', 'LineWidth', 1.5);
     axis equal
     grid on
     hold off
 
-    pause(0.001);
+    pause(0.1);
 
     if k < length(Tsim)
         cla;
-        plot3(x_pos, y_pos, z_pos, 'k');
     end
 
 
