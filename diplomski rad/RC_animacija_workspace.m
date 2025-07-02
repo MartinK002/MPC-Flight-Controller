@@ -4,6 +4,7 @@ linewidth = 2;
 d2r = pi/180;
 
 trim = 1;
+animstep = 100;
 %% Params
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
 S_ref =  0.3042; % referentna površina m^2
@@ -90,11 +91,16 @@ v_z = gradient(z_pos,Tsim);
 
 
 figure(8);
-xlabel('x_pos'); ylabel('y_pos'); zlabel('z_pos');
 L = 0.5;
 
+traj_cnt = 1;
+r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));
 
-for k=1:100:length(Tsim)
+r_NED =  [x_pos; y_pos; z_pos];
+
+% filename = 'los_trim.gif';
+
+for k=1:animstep:length(Tsim)
 
     Rot_phi = [1 0 0;
                0 cos(phi(k)) sin(phi(k));
@@ -110,28 +116,45 @@ for k=1:100:length(Tsim)
     
     R_NED2b = Rot_phi*Rot_theta*Rot_psi;  % rotacija iz NED u body
     R_b2NED = R_NED2b';
-    T_NED2NEU = diag([1 1 -1]);
+    T_NED2NWU = diag([1 -1 -1]);
 
-    bx = T_NED2NEU * (R_b2NED * [L; 0; 0]);
-    by = T_NED2NEU * (R_b2NED * [0; L; 0]);
-    bz = T_NED2NEU * (R_b2NED * [0; 0; L]);
+    bx = T_NED2NWU * (R_b2NED * [L; 0; 0]);
+    by = T_NED2NWU * (R_b2NED * [0; L; 0]);
+    bz = T_NED2NWU * (R_b2NED * [0; 0; L]);
 
-    quiver3(x_pos(k), y_pos(k), -z_pos(k), bx(1), bx(2), bx(3), 'r', 'LineWidth', 1.5);
+    r_NWU = T_NED2NWU * r_NED(:,k);
+    r_NWUplot(:, traj_cnt) = r_NWU; 
+
+    quiver3(r_NWU(1), r_NWU(2), r_NWU(3), bx(1), bx(2), bx(3), 'r', 'LineWidth', 1.5);
     hold on
-    quiver3(x_pos(k), y_pos(k), -z_pos(k), -by(1), -by(2), -by(3), 'g', 'LineWidth', 1.5);
-    quiver3(x_pos(k), y_pos(k), -z_pos(k), bz(1), bz(2), bz(3), 'b', 'LineWidth', 1.5);
+    quiver3(r_NWU(1), r_NWU(2), r_NWU(3), by(1), by(2), by(3), 'g', 'LineWidth', 1.5);
+    quiver3(r_NWU(1), r_NWU(2), r_NWU(3), bz(1), bz(2), bz(3), 'b', 'LineWidth', 1.5);
+    xlabel('North [m]'); ylabel('West [m]'); zlabel('Altitude [m]');
 
-    % quiver3(0, 0, 0, 1, 0, 0, 'k', 'LineWidth', 1.5);
-    % quiver3(0, 0, 0, 0, 1, 0, 'k', 'LineWidth', 1.5);
-    % quiver3(0, 0, 0, 0, 0, 1, 'k', 'LineWidth', 1.5);
+    quiver3(0, 0, 0, 1, 0, 0, 'k', 'LineWidth', 1.5);
+    quiver3(0, 0, 0, 0, 1, 0, 'k', 'LineWidth', 1.5);
+    quiver3(0, 0, 0, 0, 0, 1, 'k', 'LineWidth', 1.5);
+    plot3(r_NWUplot(1, 1:traj_cnt), r_NWUplot(2, 1:traj_cnt), r_NWUplot(3, 1:traj_cnt), 'r:', 'LineWidth', linewidth);
     axis equal
     grid on
     hold off
 
     pause(0.1);
 
+    % drawnow
+    % frame = getframe(gcf);
+    % im = frame2im(frame);
+    % [imind, cm] = rgb2ind(im, 256);
+    % 
+    % if k == 1
+    %     imwrite(imind, cm, filename, 'gif', 'Loopcount', inf, 'DelayTime', 0.05);
+    % else
+    %     imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
+    % end
+
     if k < length(Tsim)
         cla;
+        traj_cnt = traj_cnt + 1;
     end
 
 
