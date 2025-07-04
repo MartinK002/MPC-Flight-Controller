@@ -1,2 +1,3 @@
 # MPC-Flight-Controller
-Repozitorij za diplomski rad
+Repozitorij za istoimeni diplomski rad
+Martin Ključarić, FSB
