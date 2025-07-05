@@ -1,1 +1,3 @@
 # MATLAB/Simulink files
+*.slxc
+*.asv
