@@ -3,8 +3,9 @@ clear
 linewidth = 2;
 d2r = pi/180;
 
-trim = 1;
-
+simstep = 1e-3;
+trim = 0;
+animstep = 100;
 %% Params
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
 S_ref =  0.3042; % referentna površina m^2
@@ -31,7 +32,6 @@ Tspan = 50;
 % phi = x(10);
 % theta = x(11);
 % psi = x(12);
-
 if trim == 1
     x0 =  [0 0 0 9.0356 0 1.2314 0 0 0 0 0.1355 0]'; % trim stanja
     % trim upravljacke povrsine
@@ -55,35 +55,36 @@ else
     psi0 = 0;   % yaw (heading)
     x0 = [x_pos0 y_pos0 z_pos0 u0 v0 w0 p0 q0 r0 phi0 theta0 psi0]';
     
-    delta_m = -0.1151;
+    delta_m = 0;
     delta_l = 0;
     delta_n = 0;
-    delta_T = 0.3444;
+    delta_T = 0;
 
 end
 
+
 res = sim('D:\Matlab\MPC-Flight-Controller\models\RC_SIM_MODEL.slx');
 
-x = squeeze(res.x);
+x = res.x.signals.values;
 
-x_pos = x(1,:); % x pozicija
-y_pos = x(2, :); % y pozicija
-z_pos = x(3, :); % z pozicija
-u = x(4, :);     % x brzina (body)
-v = x(5, :);     % y brzina (body)
-w = x(6, :);     % z brzina (body)
-p = x(7, :);     % roll brzina
-q = x(8, :);     % pitch brzina
-r = x(9, :);     % yaw brzina
-phi = x(10, :)*d2r^-1;   % roll
-theta = x(11, :)*d2r^-1; % pitch
-psi = x(12, :)*d2r^-1;   % yaw (heading)
+x_pos = x(:, 1)'; % x pozicija
+y_pos = x(:, 2)'; % y pozicija
+z_pos = x(:, 3)'; % z pozicija
+u = x(:, 4)';    % x brzina (body)
+v = x(:, 5)';     % y brzina (body)
+w = x(:, 6)';    % z brzina (body)
+p = x(:, 7)';     % roll brzina
+q = x(:, 8)';     % pitch brzina
+r = x(:, 9)';     % yaw brzina
+phi = x(:, 10)'*d2r^-1;   % roll
+theta = x(:, 11)'*d2r^-1; % pitch
+psi = x(:, 12)'*d2r^-1;   % yaw (heading)
 Va = sqrt(u.^2 + v.^2 + w.^2);
 
 alfa = atan2(w,u)*d2r^-1;
 beta = asin(v./Va)*d2r^-1;
-Tsim = res.t;
-U = res.U;
+Tsim = res.tout;
+U = res.U.signals.values;
 
 v_x = gradient(x_pos,Tsim);
 v_y = gradient(y_pos,Tsim);

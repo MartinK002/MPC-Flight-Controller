@@ -14,13 +14,14 @@ function J = trim_cost(xu)
     p = 0; q = 0; r = 0;          % no rotation
     phi = 0; psi = 0;             % wings level, heading arbitrary
     dl = 0; dn = 0;               % no aileron, no rudder
+    alfa_dot = 0;
 
     % Full state and input vectors
     X = [x; y; z; u; v; w; p; q; r; phi; theta; psi];
     U = [dl; dm; dn; dT];
 
     % Get state derivative
-    X_dot = RC_MODEL(U, X);
+    X_dot = RC_MODEL(U, X, alfa_dot);
 
     % Only penalize accelerations (u̇, ẇ) and q̇ (pitch)
     idx = [4, 6, 8];  % u_dot, w_dot, q_dot

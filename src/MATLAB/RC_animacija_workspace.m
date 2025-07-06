@@ -3,7 +3,8 @@ clear
 linewidth = 2;
 d2r = pi/180;
 
-trim = 1;
+simstep = 1e-3;
+trim = 0;
 animstep = 100;
 %% Params
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
@@ -64,26 +65,26 @@ end
 
 res = sim('D:\Matlab\MPC-Flight-Controller\models\RC_SIM_MODEL.slx');
 
-x = squeeze(res.x);
+x = res.x.signals.values;
 
-x_pos = x(1,:); % x pozicija
-y_pos = x(2, :); % y pozicija
-z_pos = x(3, :); % z pozicija
-u = x(4, :);     % x brzina (body)
-v = x(5, :);     % y brzina (body)
-w = x(6, :);     % z brzina (body)
-p = x(7, :);     % roll brzina
-q = x(8, :);     % pitch brzina
-r = x(9, :);     % yaw brzina
-phi = x(10, :);   % roll
-theta = x(11, :); % pitch
-psi = x(12, :);   % yaw (heading)
+x_pos = x(:, 1)'; % x pozicija
+y_pos = x(:, 2)'; % y pozicija
+z_pos = x(:, 3)'; % z pozicija
+u = x(:, 4)';    % x brzina (body)
+v = x(:, 5)';     % y brzina (body)
+w = x(:, 6)';    % z brzina (body)
+p = x(:, 7)';     % roll brzina
+q = x(:, 8)';     % pitch brzina
+r = x(:, 9)';     % yaw brzina
+phi = x(:, 10)';   % roll
+theta = x(:, 11)'; % pitch
+psi = x(:, 12)';   % yaw (heading)
 Va = sqrt(u.^2 + v.^2 + w.^2);
 
 alfa = atan2(w,u)*d2r^-1;
 beta = asin(v./Va)*d2r^-1;
-Tsim = res.t;
-U = res.U;
+Tsim = res.tout;
+U = res.U.signals.values;
 
 v_x = gradient(x_pos,Tsim);
 v_y = gradient(y_pos,Tsim);
@@ -134,7 +135,7 @@ for k=1:animstep:length(Tsim)
     quiver3(0, 0, 0, 1, 0, 0, 'k', 'LineWidth', 1.5);
     quiver3(0, 0, 0, 0, 1, 0, 'k', 'LineWidth', 1.5);
     quiver3(0, 0, 0, 0, 0, 1, 'k', 'LineWidth', 1.5);
-    plot3(r_NWUplot(1, 1:traj_cnt), r_NWUplot(2, 1:traj_cnt), r_NWUplot(3, 1:traj_cnt), 'r:', 'LineWidth', linewidth);
+    plot3(r_NWUplot(1, 1:traj_cnt), r_NWUplot(2, 1:traj_cnt), r_NWUplot(3, 1:traj_cnt), 'b:', 'LineWidth', linewidth);
     axis equal
     grid on
     hold off

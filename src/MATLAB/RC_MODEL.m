@@ -1,4 +1,4 @@
-function dx = RC_MODEL(U,X)
+function dx = RC_MODEL(U,X, alfa_dot)
 %RC_MODEL(u,y) - ODE za simulaciju dinamike RC letjelice
 
 % VARIJABLE STANJA: položaj u NED koordinatnom sustavu: x, y, z (NORTH, EAST, DOWN)
@@ -103,7 +103,7 @@ v_b = [u;v;w];
 p_star = 0.5*p/(Va/b);
 r_star = 0.5*r/(Va/b);
 q_star = 0.5*q/(Va/c_Aw);
-% alfa_dot_star = alfa_dot/(Va/c_Aw); 
+alfa_dot_star = 0.5*alfa_dot/(Va/c_Aw); 
 
 % koeficijenti nelinearnosti
 delta_interp = linspace(10, 20, 4);
@@ -130,11 +130,11 @@ end
 % računanje koeficijenata
 C_Nalfa = 5.36; % derivacija C_N po alfa
 
-C_N = 5.36*alfa + 0.592*i_h + 4.38*i_w + 0.39*Kfm*dm + 0.0955 - 1.5734 * q_star; % - 0.5012*alfa_dot_star;
+C_N = 5.36*alfa + 0.592*i_h + 4.38*i_w + 0.39*Kfm*dm + 0.0955 - 1.5734 * q_star - 0.5012 * alfa_dot_star;
  
 C_D = 0.0227 + (1/C_Nalfa) * C_N^2; % C_N = C_N, C_Nalfa = C_Lalfa
 
-C_m = 0.0955*h_mbar - dm*(1.08*Kfm - 0.332*Kfm*h_mbar) + alfa*(5.36*h_mbar - 2.31) + i_w*(4.38*h_mbar - 0.464) + i_h*(0.592*h_mbar - 1.84) - 0.0621  - 4.3654 * q_star;  %- 1.3907*alfa_dot_star;
+C_m = 0.0955*h_mbar - dm*(1.08*Kfm - 0.332*Kfm*h_mbar) + alfa*(5.36*h_mbar - 2.31) + i_w*(4.38*h_mbar - 0.464) + i_h*(0.592*h_mbar - 1.84) - 0.0621  - 4.3654 * q_star - 1.3907 * alfa_dot_star;
 
 C_Y = 0.0593*r_star - 0.0138*p_star - 0.239*beta + 0.115*Kfn*dn;
 
