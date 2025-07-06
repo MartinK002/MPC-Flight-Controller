@@ -100,10 +100,10 @@ omega_b = [p;q;r];
 v_b = [u;v;w];
 
 % bezdimenzijske kutne brzine
-p_star = 0.5*p/(Va/b);
-r_star = 0.5*r/(Va/b);
-q_star = 0.5*q/(Va/c_Aw);
-alfa_dot_star = 0.5*alfa_dot/(Va/c_Aw); 
+p_star = p/(Va/b);
+r_star = r/(Va/b);
+q_star = q/(Va/c_Aw);
+alfa_dot_star = alfa_dot/(Va/c_Aw); 
 
 % koeficijenti nelinearnosti
 delta_interp = linspace(10, 20, 4);
