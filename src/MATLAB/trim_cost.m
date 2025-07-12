@@ -25,5 +25,5 @@ function J = trim_cost(xu)
 
     % Only penalize accelerations (u̇, ẇ) and q̇ (pitch)
     idx = [4, 6, 8];  % u_dot, w_dot, q_dot
-    J = norm(X_dot(idx))^2 + 100 * abs(X_dot(3))^2;
+    J = norm(X_dot(idx))^2 + 1000 * abs(X_dot(3))^2 + 100 * abs(X_dot(11))^2 + 100 * abs(X(8))^2;
 end

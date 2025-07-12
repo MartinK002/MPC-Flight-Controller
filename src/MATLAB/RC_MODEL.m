@@ -1,4 +1,4 @@
-function dx = RC_MODEL(U,X, alfa_dot)
+function dx = RC_MODEL(U, X, alfa_dot)
 %RC_MODEL(u,y) - ODE za simulaciju dinamike RC letjelice
 
 % VARIJABLE STANJA: položaj u NED koordinatnom sustavu: x, y, z (NORTH, EAST, DOWN)
@@ -66,6 +66,7 @@ i_w = 0*d2r; i_h = 0*d2r; % postavni kutevi horizontalnog i glavnog krila PROVJE
 h_mbar = 0.3333; % (l_m-l_Aw)/c_Aw % normalizirani položaj CoM
 g = 9.81;
 F_prop = 0.5*m*g*dT;
+alfa_t = 4.5*d2r;
 r_krakT = [32e-2; 0; -1.5e-2]; 
 
 %% Matrice rotacije
@@ -150,7 +151,7 @@ Y = Q * S_ref * C_Y;
 Z = Q * S_ref * -C_N;
 
 F_A = [X; Y; Z];  % ukupna aerodinamička sila
-F_T = [F_prop; 0 ; 0];  % ukupna sila propelera
+F_T = [F_prop*cos(alfa_t); 0; -F_prop*sin(alfa_t)];  % ukupna sila propelera
 g_NED = [0; 0; g];
 
 g_b = R_NED2b * g_NED;  % rotacija g iz NED u osi aviona

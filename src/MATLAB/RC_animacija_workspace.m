@@ -4,7 +4,7 @@ linewidth = 2;
 d2r = pi/180;
 
 simstep = 1e-3;
-trim = 0;
+trim = 1;
 animstep = 100;
 %% Params
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
@@ -33,12 +33,12 @@ Tspan = 50;
 % theta = x(11);
 % psi = x(12);
 if trim == 1
-    x0 =  [0 0 0 9.0356 0 1.2314 0 0 0 0 0.1355 0]'; % trim stanja
+    x0 =  [0 0 0 9.1019 0 1.1921 0 0 0 0 0.1302 0]'; % trim stanja
     % trim upravljacke povrsine
-    delta_m = -0.1151;
+    delta_m = -0.0945;
     delta_l = 0;
     delta_n = 0;
-    delta_T = 0.3444;
+    delta_T = 0.3388;
 else
 
     x_pos0 = 0; % x pozicija

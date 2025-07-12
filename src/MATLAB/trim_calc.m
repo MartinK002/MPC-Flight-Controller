@@ -11,3 +11,5 @@ ub = [40;  5; deg2rad(15);  deg2rad(15);  1.0];
 
 options = optimoptions('fmincon','Display','iter','Algorithm','sqp');
 [xu_trim, fval] = fmincon(@trim_cost, x0, [], [], [], [], lb, ub, [], options);
+xu_trim'
+

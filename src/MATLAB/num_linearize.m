@@ -1,0 +1,29 @@
+function [A, B] = num_linearize(x0, u0, alfa_dot)
+%NUM_LINEARIZE Summary of this function goes here
+%   Detailed explanation goes here
+
+eps = 1e-3;
+n = length(x0);
+m = length(u0);
+
+A = zeros(n,n);
+B = zeros(n,m);
+
+for i=1:n
+    dx = zeros(n,1);
+    dx(i) = eps;
+    f_plus = RC_MODEL(u0, x0 + dx, alfa_dot);
+    f_minus = RC_MODEL(u0, x0 - dx,  alfa_dot);
+    A(:, i) = (f_plus - f_minus) / (2 * eps);
+end
+
+for j=1:m
+    du = zeros(m,1);
+    du(j) = eps;
+    f_plus = RC_MODEL(u0 + du, x0, alfa_dot);
+    f_minus = RC_MODEL(u0 - du, x0, alfa_dot);
+    B(:, j) = (f_plus - f_minus) / (2 * eps);
+end
+
+end
+
