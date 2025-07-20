@@ -1,7 +1,8 @@
-function u = MPC_fun(x0, u0, alfa_dot, p_ref)
+function u = MPC_fun(x0, u0, p_ref, Td)
 %MPC_fun(x0, u0, alfa_dot, p_ref) Calculates low level MPC controller output
 %   Detailed explanation goes here
 
+global terminate H_debug f_debug b_debug
 %% Initializing the MPC control
 
 % For now, x0 = x0trim, when I implement occasional linearization i'll
@@ -19,7 +20,6 @@ p = [x0(10); x0(12); x0(3)]; %phi, psi, z
 
 % Horizon length
 N = 50;
-Td = 0.02;
 
 % Weight matrices
 QN = diag([1 1 1 1]);
@@ -36,7 +36,7 @@ y_ref = [p_ref(1:3) - p; p_ref(4) - u_airspeed]; % reference already formulated 
 
 % input box constraints
 umax = [0.5236; 0.5236; 0.5236; 1] - u0trim;    % delta already formulated by subtracting from trim
-umin = [-0.5236; -0.5236; -0.5236; 0] - u0trim;
+umin = [-0.5236; -0.5236; -0.5236; 0.1] - u0trim;
 
 % intermediate variable constraints
 [grad_alfa, grad_beta] = lin_alfa_beta(u_airspeed, v, w);   % alfa ~= alfa_0 + dalfa/du * delta u ......
@@ -52,7 +52,7 @@ ymin = [-0.1745 - alfa0; -0.1745 - beta0];
 
 % linearization
 
-[Ac, Bc] = num_linearize(x0trim, u0trim, alfa_dot);
+[Ac, Bc] = num_linearize(x0trim, u0trim);
 Cd = [0 0 0 0 0 0 0 0 0 1 0 0; 0 0 0 0 0 0 0 0 0 0 0 1; 0 0 1 0 0 0 0 0 0 0 0 0; 0 0 0 1 0 0 0 0 0 0 0 0];
 C_constr = [c_part1; c_part2];
 
@@ -70,6 +70,7 @@ Ycmax = repmat(ymax, N, 1);
 Ycmin = repmat(ymin, N, 1);
 Umax = repmat(umax, N, 1);
 Umin = repmat(umin, N, 1);
+U_trim = repmat(u0trim, N, 1);
 Su = zeros(n*N, m*N);
 
 Ad_power = eye(n);
@@ -115,20 +116,31 @@ Scu = C_big_constr * Su; Scu = sparse(Scu);
 
 % Cost function and constraint formulation
 H = Sou'*Qbig*Sou + Rbig;
-f = 2 * Sou' * Qbig * (Sox * delta_x0 - Y_ref);
+f = (2 * (delta_x0'*Sox'*Qbig*Sou - Y_ref'*Qbig*Sou + U_trim'*Rbig))';
 
-A_ineq = [eye(m*N);-eye(m*N);Scu;-Scu];
-b_ineq = [Umax;-Umin; Ycmax - Scx*delta_x0; -Ycmin + Scx*delta_x0];  % U less than max - trim and greater than min - trim (is my logic sound)
+A_ineq = [eye(m*N);-eye(m*N)];
+b_ineq = [Umax;-Umin];  % U less than max - trim and greater than min - trim (is my logic sound)
 
 % Solving the QP
 U = sdpvar(m*N,1);
 J = U'*H*U + f'*U;
 Constraints = [A_ineq*U <= b_ineq];
-options = sdpsettings('solver','osqp','verbose',0,'cachesolvers',1,'removeequalities',1);
+options = sdpsettings('solver','osqp','verbose',1,'cachesolvers',1,'removeequalities',1);
 optimize(Constraints, J, options);
 % U = quadprog(H, f, A_ineq, b_ineq);
 Uopt = double(U);
 % Vracanje samo prvog upravljackog vektora
 u = Uopt(1:m) + u0trim;     % Uopt is delta U, added to trim u
+
+if any(isnan(Uopt)) || any(abs(Uopt) > 1000)
+    warning("MPC returned invalid control. Holding previous u.");
+    u = u0; % or trim
+    terminate = true;
+    H_debug = H;
+    f_debug = f;
+    b_debug = b_ineq;
+    return;
+end
+
 
 end

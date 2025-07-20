@@ -1,10 +1,11 @@
-function dx = RC_MODEL(U, X, alfa_dot)
+function dx = RC_MODEL(U,X)
 %RC_MODEL(u,y) - ODE za simulaciju dinamike RC letjelice
 
 % VARIJABLE STANJA: položaj u NED koordinatnom sustavu: x, y, z (NORTH, EAST, DOWN)
 %                   brzine u osima tromosti: u, v, w
 %                   kutne brzine u osima tromosti: p, q, r
 %                   eulerovi kutevi: phi, theta, psi
+%                   otkloni kormila: dl, dm, dn, dT
 
 
 % ZA DORADITI: -dodati fizikalne parametre u formule za koeficijente momenata i sila*
@@ -42,11 +43,34 @@ phi = X(10);
 theta = X(11);
 psi = X(12);
 
+% Upravljacke povrsine
+dl = X(13);
+dm = X(14);
+dn = X(15);
+dT = X(16);
+
 % Upravljačke varijable
-dl = U(1); % aileron  +-8 deg
-dm = U(2); % elevator +-20 deg
-dn = U(3); % rudder   +-30 deg **updateaj Kf u jednom momentu
-dT = U(4); % gas
+dl_cmd = U(1); % aileron  +-8 deg
+dm_cmd = U(2); % elevator +-20 deg
+dn_cmd = U(3); % rudder   +-30 deg **updateaj Kf u jednom momentu
+dT_cmd = U(4); % gas
+
+%% Actuator lag implementation
+
+% PT1 time constants of servos (control sufraces) and BLDC
+T_sl = 50e-3; 
+T_sm = 50e-3; 
+T_sn = 50e-3; 
+T_sT = 100e-3;
+
+% PT1 diff. equations
+dl_dot = 1/T_sl * (-dl + dl_cmd);
+dm_dot = 1/T_sm * (-dm + dm_cmd);
+dn_dot = 1/T_sn * (-dn + dn_cmd);
+dT_dot = 1/T_sT * (-dT + dT_cmd);
+
+% Packing into derivative vector
+d_dot = [dl_dot; dm_dot; dn_dot; dT_dot];
 
 %% Nužni fizikalni parametri
 m = 1.238; % masa aviona kg, MOŽE SE PROMIJENITI
@@ -68,6 +92,7 @@ g = 9.81;
 F_prop = 0.5*m*g*dT;
 alfa_t = 4.5*d2r;
 r_krakT = [32e-2; 0; -1.5e-2]; 
+
 
 %% Matrice rotacije
 
@@ -104,7 +129,7 @@ v_b = [u;v;w];
 p_star = p/(Va/b);
 r_star = r/(Va/b);
 q_star = q/(Va/c_Aw);
-alfa_dot_star = alfa_dot/(Va/c_Aw); 
+% alfa_dot_star = alfa_dot/(Va/c_Aw); 
 
 % koeficijenti nelinearnosti
 delta_interp = linspace(10, 20, 4);
@@ -131,11 +156,11 @@ end
 % računanje koeficijenata
 C_Nalfa = 5.36; % derivacija C_N po alfa
 
-C_N = 5.36*alfa + 0.592*i_h + 4.38*i_w + 0.39*Kfm*dm + 0.0955 - 1.5734 * q_star - 0.5012 * alfa_dot_star;
+C_N = 5.36*alfa + 0.592*i_h + 4.38*i_w + 0.39*Kfm*dm + 0.0955 - 1.5734 * q_star; % - 0.5012 * alfa_dot_star;
  
 C_D = 0.0227 + (1/C_Nalfa) * C_N^2; % C_N = C_N, C_Nalfa = C_Lalfa
 
-C_m = 0.0955*h_mbar - dm*(1.08*Kfm - 0.332*Kfm*h_mbar) + alfa*(5.36*h_mbar - 2.31) + i_w*(4.38*h_mbar - 0.464) + i_h*(0.592*h_mbar - 1.84) - 0.0621  - 4.3654 * q_star - 1.3907 * alfa_dot_star;
+C_m = 0.0955*h_mbar - dm*(1.08*Kfm - 0.332*Kfm*h_mbar) + alfa*(5.36*h_mbar - 2.31) + i_w*(4.38*h_mbar - 0.464) + i_h*(0.592*h_mbar - 1.84) - 0.0621  - 4.3654 * q_star; % - 1.3907 * alfa_dot_star;
 
 C_Y = 0.0593*r_star - 0.0138*p_star - 0.239*beta + 0.115*Kfn*dn;
 
@@ -191,7 +216,7 @@ s_dot = R_stav * omega_b;
 
 
 %% Konačni vektor derivacija
-dx = [rdot; v_bdot; omega_bdot; s_dot];
+dx = [rdot; v_bdot; omega_bdot; s_dot; d_dot];
 end
 
 % -0.0303 - 0.5235*-2*d2r - 0.9693*dm = 0

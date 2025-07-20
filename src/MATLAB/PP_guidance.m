@@ -1,15 +1,17 @@
-function out = PP_guidance(p, psi_current)
+function [out, debug] = PP_guidance(p, psi_current)
 %PP_guidance(p, segment, psi_current) - Function implementing the high level pure pursuit guidance
 %layer
 %   Input: current aircraft position vector, current line segment, current
 %   heading
 %   Output: desired aircraft orientation
 
-global segment_select waypoints waypoint_speed threshold
+global segment_select waypoints waypoint_speed threshold terminate integral_z Td
 
-L = 1; % lookahead distance [m]
+L = 20; % lookahead distance [m]
 Kp = 0.35;  % gain for setting roll
-phi_max = 0.5236;   % max roll angle limit
+Ki_theta = 0.2;
+Kp_theta = 0.2;
+phi_max = 0.5236;   % max roll angle limit (15 deg)
 
 %% Getting current segment
 segment = waypoints(:, segment_select:segment_select + 1);
@@ -28,8 +30,9 @@ e = p_1 - p;    % difference between endpoint and real position
 % threshold (squared)
 if dot(e,e) < threshold
     segment_select = segment_select + 1;
-    if segment_select == size(waypoints, 2)
-        assignin('base', 'terminate_flag', true);
+    if segment_select >= size(waypoints, 2)
+        terminate = true;
+        fprintf("Guidance terminated. Final waypoint reached. \n")
     end
 end
 
@@ -53,11 +56,32 @@ delta_r = p_goal - p;   % difference between goal and current
 
 delta_rx = delta_r(1);
 delta_ry = delta_r(2);
+delta_rz = delta_r(3);  % z error
+
 
 psi_desired = atan2(delta_ry, delta_rx);    % desired heading
 phi_desired = max(-phi_max, min(phi_max, Kp * wrapToPi(psi_desired - psi_current)));    % desired roll, for now implemented to scale with heading error
-z_desired = p_goal(3);  % desired altitude
-out = [phi_desired; psi_desired; z_desired; u];
+% theta_desired = atan2(-delta_rz, sqrt(delta_rx^2 + delta_ry^2));
+% z_desired = p_goal(3);  % desired altitude
 
+theta_desired = -Kp_theta * delta_rz - Ki_theta * integral_z;
+integral_z = integral_z + delta_rz * Td;
+
+% persistent z_filtered
+% if isempty(z_filtered)
+%     z_filtered = p(3);  % start with current altitude
+% end
+% alpha = 0.05;  % or start with 0.1, tune if needed
+% z_filtered = alpha * p_goal(3) + (1 - alpha) * z_filtered;
+% z_desired = z_filtered;
+
+out = [phi_desired; theta_desired; psi_desired; u];
+debug = p_goal;
+
+
+if any(isnan(out(:)))
+    error("NaN detected in guidance output.");
+    terminate = true;
 end
 
+end

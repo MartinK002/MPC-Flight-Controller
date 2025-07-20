@@ -1,0 +1,157 @@
+%% Extracting values
+
+x_pos = X_out(1,:); % x pozicija
+y_pos = X_out(2,:); % y pozicija
+z_pos = X_out(3,:); % z pozicija
+u = X_out(4,:);    % x brzina (body)
+% v = X_out(5,:);     % y brzina (body)
+% w = X_out(6,:);   % z brzina (body)
+% p = X_out(7,:);     % roll brzina
+% q = X_out(8,:);    % pitch brzina
+% r = X_out(9,:);     % yaw brzina
+phi = X_out(10,:);   % roll
+theta = X_out(11,:); % pitch
+psi = X_out(12,:);   % yaw (heading)
+% Va = sqrt(u.^2 + v.^2 + w.^2);
+
+% alfa = atan2(w,u)*d2r^-1;
+% beta = asin(v./Va)*d2r^-1;
+Tsim = t_sim;
+
+% v_x = gradient(x_pos,Tsim);
+% v_y = gradient(y_pos,Tsim);
+% v_z = gradient(z_pos,Tsim);
+
+% %% Getting animation values
+% % Position
+% x_anim = interp1(Tsim, x_pos, [0:1/animstep:Tspan]);
+% y_anim = interp1(Tsim, y_pos, [0:1/animstep:Tspan]);
+% z_anim = interp1(Tsim, z_pos, [0:1/animstep:Tspan]);
+% 
+% % Orientation
+% phi_anim = interp1(Tsim, phi, [0:1/animstep:Tspan]);
+% theta_anim = interp1(Tsim, theta, [0:1/animstep:Tspan]);
+% psai_anim = interp1(Tsim, psi, [0:1/animstep:Tspan]);
+
+%% Drawing the results
+
+figure(8);
+L = 0.5;
+
+traj_cnt = 1;
+r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));
+
+r_NED =  [x_pos; y_pos; z_pos];
+
+% filename = 'los_trim.gif';
+
+for k=1:animstep:length(Tsim)
+
+    Rot_phi = [1 0 0;
+               0 cos(phi(k)) sin(phi(k));
+               0 -sin(phi(k)) cos(phi(k))];
+    
+    Rot_theta = [cos(theta(k)) 0 -sin(theta(k));
+                 0 1 0;
+                 sin(theta(k)) 0 cos(theta(k))];
+    
+    Rot_psi = [ cos(psi(k)) sin(psi(k)) 0;
+               -sin(psi(k)) cos(psi(k)) 0;
+                    0       0     1];
+    
+    R_NED2b = Rot_phi*Rot_theta*Rot_psi;  % rotacija iz NED u body
+    R_b2NED = R_NED2b';
+
+    bx = T_NED2NWU * (R_b2NED * [L; 0; 0]);
+    by = T_NED2NWU * (R_b2NED * [0; L; 0]);
+    bz = T_NED2NWU * (R_b2NED * [0; 0; L]);
+
+    r_NWU = T_NED2NWU * r_NED(:,k);
+    r_NWUplot(:, traj_cnt) = r_NWU;
+    r_goal = T_NED2NWU * P_goal_out(:, k);
+
+    
+    % Drawing body axis triad
+    quiver3(r_NWU(1), r_NWU(2), r_NWU(3), bx(1), bx(2), bx(3), 'r', 'LineWidth', 1.5);
+    hold on
+    quiver3(r_NWU(1), r_NWU(2), r_NWU(3), by(1), by(2), by(3), 'g', 'LineWidth', 1.5);
+    quiver3(r_NWU(1), r_NWU(2), r_NWU(3), bz(1), bz(2), bz(3), 'b', 'LineWidth', 1.5);
+    xlabel('North [m]'); ylabel('West [m]'); zlabel('Altitude [m]');
+
+    % Drawing world axis triad (NWU) and trajectory
+    quiver3(0, 0, 0, 1, 0, 0, 'k', 'LineWidth', 1.5);
+    quiver3(0, 0, 0, 0, 1, 0, 'k', 'LineWidth', 1.5);
+    quiver3(0, 0, 0, 0, 0, 1, 'k', 'LineWidth', 1.5);
+    plot3(r_NWUplot(1, 1:traj_cnt), r_NWUplot(2, 1:traj_cnt), r_NWUplot(3, 1:traj_cnt), 'b:', 'LineWidth', linewidth);
+    plot3(r_goal(1), r_goal(2), r_goal(3), 'ko', 'LineWidth', linewidth);
+    axis equal
+    grid on
+
+    % Drawing waypoints
+    for l=1:size(waypointsNWU, 2)
+        plot3(waypointsNWU(1,l), waypointsNWU(2,l), waypointsNWU(3,l), 'ro', 'LineWidth', 3);
+    end
+
+    hold off
+
+    pause(0.1);
+
+    % Getting gif
+    % drawnow
+    % frame = getframe(gcf);
+    % im = frame2im(frame);
+    % [imind, cm] = rgb2ind(im, 256);
+    % 
+    % if k == 1
+    %     imwrite(imind, cm, filename, 'gif', 'Loopcount', inf, 'DelayTime', 0.05);
+    % else
+    %     imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
+    % end
+
+    if k < length(Tsim) - 1
+        cla;
+        traj_cnt = traj_cnt + 1;
+    end
+
+
+end
+
+figure;
+plot(Tsim, U_out(1, :), 'r', Tsim, U_out(2, :), 'g', Tsim, U_out(3, :), 'b', Tsim, U_out(4, :), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('Actuator demand');
+legend('dl', 'dm', 'dn', 'dt');
+
+figure;
+plot(Tsim, X_out(13, :), 'r', Tsim, X_out(14, :), 'g', Tsim, X_out(15, :), 'b', Tsim, X_out(16, :), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('Control surface deflection');
+legend('dl', 'dm', 'dn', 'dt');
+
+figure;
+
+subplot(231)
+plot(Tsim, rad2deg(phi), 'r', Tsim, rad2deg(P_ref_out(1,:)), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('phi');
+
+subplot(232)
+plot(Tsim, rad2deg(theta), 'r', Tsim, rad2deg(P_ref_out(2,:)), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('theta');
+
+subplot(233)
+plot(Tsim, rad2deg(psi), 'r', Tsim, rad2deg(P_ref_out(3,:)), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('psi');
+
+subplot(234)
+plot(Tsim, u, 'r', Tsim, P_ref_out(4,:), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('u');
+
+subplot(235)
+plot(Tsim, z_pos, 'r', Tsim, P_ref_out(4,:), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('z_pos');
+% plot(t_sim, u)
