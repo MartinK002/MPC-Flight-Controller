@@ -6,12 +6,14 @@ function [out, debug] = PP_guidance(p, psi_current)
 %   Output: desired aircraft orientation
 
 global segment_select waypoints waypoint_speed threshold terminate integral_z Td
+global theta_start
 
 L = 20; % lookahead distance [m]
 Kp = 0.35;  % gain for setting roll
 Ki_theta = 0.2;
 Kp_theta = 0.2;
-phi_max = 0.5236;   % max roll angle limit (15 deg)
+phi_max = deg2rad(15);   % max roll angle limit
+theta_max = deg2rad(30); % max pitch angle limit
 
 %% Getting current segment
 segment = waypoints(:, segment_select:segment_select + 1);
@@ -59,26 +61,30 @@ delta_ry = delta_r(2);
 delta_rz = delta_r(3);  % z error
 
 
-psi_desired = atan2(delta_ry, delta_rx);    % desired heading
+% Calculating desired heading
+psi_desired = atan2(delta_ry, delta_rx);
+
+% Calculating desired roll
 phi_desired = max(-phi_max, min(phi_max, Kp * wrapToPi(psi_desired - psi_current)));    % desired roll, for now implemented to scale with heading error
-% theta_desired = atan2(-delta_rz, sqrt(delta_rx^2 + delta_ry^2));
-% z_desired = p_goal(3);  % desired altitude
 
-theta_desired = -Kp_theta * delta_rz - Ki_theta * integral_z;
-integral_z = integral_z + delta_rz * Td;
+% PI calculation of desired pitch based on altitude error
+theta_desired = - Kp_theta * delta_rz - Ki_theta * integral_z + theta_start; % negative signs because more negative z means lower altitude, 
+                                                                             % which needs positive pitch, 
+                                                                             % whereas less negative z means higher altitude which needs negative pitch
+% Clamping theta_desired
+theta_desired = max(-theta_max, min(theta_max, theta_desired));
 
-% persistent z_filtered
-% if isempty(z_filtered)
-%     z_filtered = p(3);  % start with current altitude
-% end
-% alpha = 0.05;  % or start with 0.1, tune if needed
-% z_filtered = alpha * p_goal(3) + (1 - alpha) * z_filtered;
-% z_desired = z_filtered;
+% Anti-windup intervention stops integration
+if abs(theta_desired) < theta_max
+    integral_z = integral_z + delta_rz * Td;                                 % integral contribution
+end
 
+% Exporting angle setpoints
 out = [phi_desired; theta_desired; psi_desired; u];
+
 debug = p_goal;
 
-
+% Sanity check of outputs
 if any(isnan(out(:)))
     error("NaN detected in guidance output.");
     terminate = true;

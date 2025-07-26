@@ -1,22 +1,22 @@
 %% Extracting values
 
-x_pos = X_out(1,:); % x pozicija
-y_pos = X_out(2,:); % y pozicija
-z_pos = X_out(3,:); % z pozicija
-u = X_out(4,:);    % x brzina (body)
+x_pos = X_out(1,1:i); % x pozicija
+y_pos = X_out(2,1:i); % y pozicija
+z_pos = X_out(3,1:i); % z pozicija
+u = X_out(4,1:i);    % x brzina (body)
 % v = X_out(5,:);     % y brzina (body)
 % w = X_out(6,:);   % z brzina (body)
-% p = X_out(7,:);     % roll brzina
-% q = X_out(8,:);    % pitch brzina
-% r = X_out(9,:);     % yaw brzina
-phi = X_out(10,:);   % roll
-theta = X_out(11,:); % pitch
-psi = X_out(12,:);   % yaw (heading)
+p = X_out(7,1:i);     % roll brzina
+q = X_out(8,1:i);    % pitch brzina
+r = X_out(9,1:i);     % yaw brzina
+phi = X_out(10,1:i);   % roll
+theta = X_out(11,1:i); % pitch
+psi = X_out(12,1:i);   % yaw (heading)
 % Va = sqrt(u.^2 + v.^2 + w.^2);
 
 % alfa = atan2(w,u)*d2r^-1;
 % beta = asin(v./Va)*d2r^-1;
-Tsim = t_sim;
+Tsim = t_sim(1:i);
 
 % v_x = gradient(x_pos,Tsim);
 % v_y = gradient(y_pos,Tsim);
@@ -37,6 +37,8 @@ Tsim = t_sim;
 
 figure(8);
 L = 0.5;
+
+graph_len = i;
 
 traj_cnt = 1;
 r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));
@@ -117,41 +119,56 @@ for k=1:animstep:length(Tsim)
 end
 
 figure;
-plot(Tsim, U_out(1, :), 'r', Tsim, U_out(2, :), 'g', Tsim, U_out(3, :), 'b', Tsim, U_out(4, :), 'k', 'LineWidth', 2);
+plot(Tsim, U_out(1, 1:graph_len), 'r', Tsim, U_out(2, 1:graph_len), 'g', Tsim, U_out(3, 1:graph_len), 'b', Tsim, U_out(4, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('Actuator demand');
 legend('dl', 'dm', 'dn', 'dt');
 
 figure;
-plot(Tsim, X_out(13, :), 'r', Tsim, X_out(14, :), 'g', Tsim, X_out(15, :), 'b', Tsim, X_out(16, :), 'k', 'LineWidth', 2);
+plot(Tsim, X_out(13, 1:graph_len), 'r', Tsim, X_out(14, 1:graph_len), 'g', Tsim, X_out(15, 1:graph_len), 'b', Tsim, X_out(16, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('Control surface deflection');
 legend('dl', 'dm', 'dn', 'dt');
 
 figure;
 
-subplot(231)
-plot(Tsim, rad2deg(phi), 'r', Tsim, rad2deg(P_ref_out(1,:)), 'k', 'LineWidth', 2);
+subplot(331)
+plot(Tsim, rad2deg(phi), 'r', Tsim, rad2deg(P_ref_out(1,1:graph_len)), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('phi');
 
-subplot(232)
-plot(Tsim, rad2deg(theta), 'r', Tsim, rad2deg(P_ref_out(2,:)), 'k', 'LineWidth', 2);
+subplot(332)
+plot(Tsim, rad2deg(theta), 'r', Tsim, rad2deg(P_ref_out(2,1:graph_len)), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('theta');
 
-subplot(233)
-plot(Tsim, rad2deg(psi), 'r', Tsim, rad2deg(P_ref_out(3,:)), 'k', 'LineWidth', 2);
+subplot(333)
+plot(Tsim, rad2deg(psi), 'r', Tsim, rad2deg(P_ref_out(3,1:graph_len)), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('psi');
 
-subplot(234)
-plot(Tsim, u, 'r', Tsim, P_ref_out(4,:), 'k', 'LineWidth', 2);
+subplot(334)
+plot(Tsim, u, 'r', Tsim, P_ref_out(4,1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('u');
 
-subplot(235)
-plot(Tsim, z_pos, 'r', Tsim, P_ref_out(4,:), 'k', 'LineWidth', 2);
+subplot(335)
+plot(Tsim, z_pos, 'r', Tsim, P_goal_out(3,1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('z_pos');
+
+subplot(336)
+plot(Tsim, p, 'r', Tsim, rate_setpoint_out(1,1:graph_len), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('p');
+
+subplot(337)
+plot(Tsim, q, 'r', Tsim, rate_setpoint_out(2,1:graph_len), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('q');
+
+subplot(338)
+plot(Tsim, r, 'r', Tsim, rate_setpoint_out(3,1:graph_len), 'k', 'LineWidth', 2);
+xlabel('T [s]');
+ylabel('r');
 % plot(t_sim, u)

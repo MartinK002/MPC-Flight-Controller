@@ -4,10 +4,12 @@ close all
 linewidth = 2;
 d2r = pi/180;
 global segment_select waypoints waypoint_speed threshold terminate integral_z Td
+global theta_start
 integral_z = 0;
+
 terminate = false;
 %% Sim and animation nonsense
-simstep = 1e-3; % simulation step
+simstep = 1e-3; % simulation step [s]
 animstep = 100; % animation step
 
 Tspan = 20; % simulation time end
@@ -16,13 +18,13 @@ T_NED2NWU = diag([1 -1 -1]);    % Transform from NED to NWU
 T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED
 
 segment_select = 1;             % initializing segment_select
-threshold = 10^2;                % initializing segment endpoint detection threshold
+threshold = 10^2;                % initializing segment endpoint detection threshold [m]
 
 %% Defining waypoints in NWU
 
 % Waypoints in NWU
 p0 = [10; 0; 10];
-p1 = [80; 0; 10];
+p1 = [80; 0; 15];
 p2 = [80; 80; 10];
 
 waypointsNWU = [p0 p1 p2];
@@ -45,6 +47,8 @@ u0 = [delta_l delta_m delta_n delta_T]'; % initial control input
 n = length(x0);
 m = length(u0);
 
+theta_start = x0(11);
+
 u = u0;
 x = x0;
 x_sampled = x0;
@@ -59,6 +63,9 @@ P_goal_out = zeros(3, length(t_sim));   % same thing but for p_goal
 p_goal = zeros(3,1);
 p_ref = zeros(4,1);
 P_ref_out = zeros(4, length(t_sim));
+
+rate_setpoints = zeros(3,1);
+rate_setpoint_out = zeros(3, length(t_sim));
 % Going from t0 to Tspan
 for i = 1:length(t_sim)+1
     
@@ -70,7 +77,7 @@ for i = 1:length(t_sim)+1
     if sample_timer >= Td
         [p_ref, p_goal] = PP_guidance(x_sampled(1:3), x_sampled(12));   % reference + goal point for debugging
         % u = MPC_Controller_w_actuator_dyn(x_sampled, u, p_ref, Td);    % calculating MPC control
-        u = PID_Controller(x_sampled, p_ref);
+        [u, rate_setpoints] = PID_Controller(x_sampled, p_ref);
         sample_timer = 0;   % resetting sample timer
     end
 
@@ -86,6 +93,7 @@ for i = 1:length(t_sim)+1
     U_out(:,i) = u; % storing outputs for plotting
     P_goal_out(:, i) = p_goal;  % storing p_goal for plotting
     P_ref_out(:,i) = p_ref;
+    rate_setpoint_out(:, i) = rate_setpoints;
 
     t_current = t_current + simstep;    % updating current sim time
     fprintf("Current sim time: %f \n", t_current);  % displaying sim time
