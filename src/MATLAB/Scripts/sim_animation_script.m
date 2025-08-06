@@ -35,7 +35,7 @@ Tsim = t_sim(1:i);
 
 %% Drawing the results
 
-figure(8);
+figure(1);
 L = 0.5;
 
 graph_len = i;
@@ -45,7 +45,7 @@ r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));
 
 r_NED =  [x_pos; y_pos; z_pos];
 
-% filename = 'los_trim.gif';
+filename = 'wp_tracking1.gif';
 
 for k=1:animstep:length(Tsim)
 
@@ -99,16 +99,16 @@ for k=1:animstep:length(Tsim)
     pause(0.1);
 
     % Getting gif
-    % drawnow
-    % frame = getframe(gcf);
-    % im = frame2im(frame);
-    % [imind, cm] = rgb2ind(im, 256);
-    % 
-    % if k == 1
-    %     imwrite(imind, cm, filename, 'gif', 'Loopcount', inf, 'DelayTime', 0.05);
-    % else
-    %     imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
-    % end
+    drawnow
+    frame = getframe(gcf);
+    im = frame2im(frame);
+    [imind, cm] = rgb2ind(im, 256);
+
+    if k == 1
+        imwrite(imind, cm, filename, 'gif', 'Loopcount', inf, 'DelayTime', 0.05);
+    else
+        imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
+    end
 
     if k < length(Tsim) - 1
         cla;
@@ -118,57 +118,58 @@ for k=1:animstep:length(Tsim)
 
 end
 
-figure;
+figure(2);
 plot(Tsim, U_out(1, 1:graph_len), 'r', Tsim, U_out(2, 1:graph_len), 'g', Tsim, U_out(3, 1:graph_len), 'b', Tsim, U_out(4, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('Actuator demand');
 legend('dl', 'dm', 'dn', 'dt');
 
-figure;
+figure(3);
 plot(Tsim, X_out(13, 1:graph_len), 'r', Tsim, X_out(14, 1:graph_len), 'g', Tsim, X_out(15, 1:graph_len), 'b', Tsim, X_out(16, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('Control surface deflection');
 legend('dl', 'dm', 'dn', 'dt');
 
-figure;
-
+% PID Debugging
+figure(4);
 subplot(331)
-plot(Tsim, rad2deg(phi), 'r', Tsim, rad2deg(P_ref_out(1,1:graph_len)), 'k', 'LineWidth', 2);
+plot(Tsim, X_out(4, 1:graph_len), 'r', Tsim, PID_debug_out(1, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
-ylabel('phi');
+ylabel('Velocity');
+legend('real', 'desired');
 
 subplot(332)
-plot(Tsim, rad2deg(theta), 'r', Tsim, rad2deg(P_ref_out(2,1:graph_len)), 'k', 'LineWidth', 2);
+plot(Tsim, X_out(3, 1:graph_len), 'r', Tsim, PID_debug_out(2, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
-ylabel('theta');
+ylabel('Z pos');
+legend('real', 'desired');
 
 subplot(333)
-plot(Tsim, rad2deg(psi), 'r', Tsim, rad2deg(P_ref_out(3,1:graph_len)), 'k', 'LineWidth', 2);
+plot(Tsim, X_out(11, 1:graph_len), 'r', Tsim, PID_debug_out(3, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
-ylabel('psi');
+ylabel('theta');
+legend('real', 'desired');
 
 subplot(334)
-plot(Tsim, u, 'r', Tsim, P_ref_out(4,1:graph_len), 'k', 'LineWidth', 2);
+plot(Tsim, X_out(10, 1:graph_len), 'r', Tsim, PID_debug_out(4, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
-ylabel('u');
+ylabel('phi');
+legend('real', 'desired');
 
 subplot(335)
-plot(Tsim, z_pos, 'r', Tsim, P_goal_out(3,1:graph_len), 'k', 'LineWidth', 2);
-xlabel('T [s]');
-ylabel('z_pos');
-
-subplot(336)
-plot(Tsim, p, 'r', Tsim, rate_setpoint_out(1,1:graph_len), 'k', 'LineWidth', 2);
+plot(Tsim, X_out(7, 1:graph_len), 'r', Tsim, PID_debug_out(5, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('p');
+legend('real', 'desired');
 
-subplot(337)
-plot(Tsim, q, 'r', Tsim, rate_setpoint_out(2,1:graph_len), 'k', 'LineWidth', 2);
+subplot(336)
+plot(Tsim, X_out(8, 1:graph_len), 'r', Tsim, PID_debug_out(6, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('q');
+legend('real', 'desired');
 
-subplot(338)
-plot(Tsim, r, 'r', Tsim, rate_setpoint_out(3,1:graph_len), 'k', 'LineWidth', 2);
+subplot(337)
+plot(Tsim, X_out(9, 1:graph_len), 'r', Tsim, PID_debug_out(7, 1:graph_len), 'k', 'LineWidth', 2);
 xlabel('T [s]');
 ylabel('r');
-% plot(t_sim, u)
+legend('real', 'desired');

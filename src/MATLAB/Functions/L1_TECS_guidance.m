@@ -7,7 +7,7 @@ function [out, debug] = L1_TECS_guidance(P, V)
 %        guidance starts ** will be handled in waypoint preparation phase
 %                           where arc transitions are added and such
 
-global segmentSelect threshold terminate
+global segmentSelect threshold terminate segment g u_prev Td
 
 zeta_L = 0.707;
 phi_max = deg2rad(45);
@@ -80,13 +80,30 @@ if(isequal(currentSegment.mode, 'line'))
 
     trackError = p - p_goal;
 
-    sin_eta = max(-1, min((V_G(1) * trackError(2) - V_G(2) * trackError(1)) / ( norm(trackError,2) * norm(V_G,2) ), 1)); % v_G × trackError
+    sin_eta = max(-1, min(-(V_G(1) * trackError(2) - V_G(2) * trackError(1)) / ( norm(trackError,2) * norm(V_G,2) ), 1)); % v_G × trackError
 
     z_desired = z_0 + (z_1 - z_0) * t_clamped;   % desired altitude is that of the closest point (interpolated)
 
     p_goal = [p_goal; z_goal];
 
-elseif (isequal(currentSegment.mode, 'arc'))
+    gamma_des = atan2(z_1-z_0, norm(p_1 - p_0, 2));
+
+
+elseif (isequal(currentSegment.mode, 'arcTransition'))
+
+    d = p_1 - p_0;  % current segment
+    v = p - p_0;    % difference between real position and start of line segment
+    e = p_1 - p;    % difference between endpoint and real position
+
+    % Check to see if distance to endpoint of current segment is below
+    % threshold
+    if norm(e,2) < threshold
+        segmentSelect = segmentSelect + 1;
+        if segmentSelect >= length(segment) + 1
+            terminate = true;
+            fprintf("Guidance terminated. Final waypoint reached. \n")
+        end
+    end
 
     % Saving start and end point into T1 and T2 for the sake of sticking to
     % notation
@@ -94,7 +111,7 @@ elseif (isequal(currentSegment.mode, 'arc'))
     T2 = p_1;
 
     % Calculating lookahead arc length
-    P_L = 2;
+    P_L = 3;
 
     q_L = P_L * zeta_L/pi;
 
@@ -131,13 +148,15 @@ elseif (isequal(currentSegment.mode, 'arc'))
 
     trackError = p - p_goal;
 
-    sin_eta = max(-1, min((V_G(1) * trackError(2) - V_G(2) * trackError(1)) / ( norm(trackError,2) * norm(V_G,2) ), 1)); % v_G × trackError
+    sin_eta = max(-1, min(-(V_G(1) * trackError(2) - V_G(2) * trackError(1)) / ( norm(trackError,2) * norm(V_G,2) ), 1)); % v_G × trackError
 
     z_goal = z_0 + (z_1 - z_0) * (phi_goal / phi_tot);   % interpolating altitude w.r.t. swept angle around arc, lookahead point altitude for visualization
 
     z_desired = z_0 + (z_1 - z_0) * (phi_closest / phi_tot);  % desired altitude
 
     p_goal = [p_goal; z_goal];
+    
+    gamma_des = 0;
 
 end
 
@@ -150,22 +169,26 @@ phi_des = max(-phi_max, min(atan2(a_ref, g), phi_max));
 
 %% TECS
 % desired energies
-e_k_des = u^2/2;        % kinetic energy
-e_gp_des = - g * z_desired;  % gravitational-potential energy, closest point so we stay on the line while we fly
-
+u_dot = (u - u_prev) / Td;
+u_prev = u;
 
 % totals and differences
-e_total_des = e_k_des + e_gp_des;   % sets throttle
-e_diff_des = e_gp_des - e_k_des;    % sets pitch
+e_total_rate_des = u_dot/g + sin(gamma_des);   % sets throttle
+e_diff_rate_des = sin(gamma_des) - u_dot/g;    % sets pitch
 
 % output
-out = [phi_des; e_total_des; e_diff_des];
+out = [phi_des; u; z_desired];
 
 debug = p_goal;
 
 % Sanity check of outputs
-if any(isnan(out(:)) || isnan(debug(:)))
+if any(isnan(out(:)))
     error("NaN detected in guidance output.");
+    terminate = true;
+end
+
+if any(isnan(debug(:)))
+    error("NaN detected in guidance debug.");
     terminate = true;
 end
 end

@@ -1,0 +1,149 @@
+function [output, debug] = IPD_Controller_alt_rates(phi_des, u, z_desired, x0, V)
+%IPD_CONTROLLER Summary of this function goes here
+%   Detailed explanation goes here
+
+% loops: angles -> rates -> control deflections
+% loop structure: -I-PD on only important outputs to ensure correct tracking
+%                  with minimal SS error
+%                 - PD on everything below
+
+global theta_start dT_start Td
+global u_prev z_prev
+
+g = 9.81;
+
+%% Handling persistent variables
+persistent integral_T integral_z integral_phi_err integral_p_err integral_q_err integral_r_err
+if isempty(integral_T)
+    integral_T = 0;
+end
+if isempty(integral_z)
+    integral_z = 0;
+end
+if isempty(integral_phi_err)
+    integral_phi_err = 0;
+end
+if isempty(integral_p_err)
+    integral_p_err = 0;
+end
+if isempty(integral_q_err)
+    integral_q_err = 0;
+end
+if isempty(integral_r_err)
+    integral_r_err = 0;
+end
+
+%% Max values
+theta_max = deg2rad(45);
+
+dl_max = deg2rad(30);
+dm_max = deg2rad(30);
+dn_max = deg2rad(30);
+
+%% Inputs
+P = x0(1:3);
+v = norm(V, 2);
+u_real = x0(4);
+z = P(3);
+
+p = x0(7);
+q = x0(8);
+r = x0(9);
+
+phi = x0(10);
+theta = x0(11);
+
+%% TECS reference setting
+z_error = -(z_desired - z);
+u_error = u - u_real;
+
+%% Altitude and speed control
+% We wanna remove steady state error and want the reference transition to
+% be smooth hence PI-D
+
+Kp_T = 0.5; Ki_T = 0.2; Kd_T = 0;
+Kp_diff = 0.3; Ki_diff = 0.1; Kd_diff = 0.01;
+
+dT_cmd = Kp_T * u_error + Ki_T * integral_T + dT_start - Kd_T * (u_real - u_prev)/Td;
+u_prev = u_real;
+dT_cmd = max(0.1, min(dT_cmd, 1));
+if ((dT_cmd < 1)  && (dT_cmd > 0.1))
+    integral_T = integral_T + Td * u_error;
+end
+
+
+theta_des = Kp_diff * z_error + Ki_diff * integral_z + theta_start - Kd_diff * (z - z_prev)/Td;
+z_prev = z;
+theta_des = max(-theta_max, min(theta_des, theta_max));
+if abs(theta_des) < theta_max
+    integral_z = integral_z + Td * z_error;
+end
+
+%% Rate setting (euler angle rates)
+% Useing angle loop and coordinated turn algorithm to generate euler angle
+% rates
+
+Kp_thetadot = 9;
+Kp_phidot = 8;
+
+theta_err = theta_des - theta;
+phi_err = phi_des - phi;
+
+% Euler angle rates
+thetadot_des = Kp_thetadot * theta_err;
+phidot_des = Kp_phidot * phi_err;
+psidot_des = g / v * tan(phi_des) * cos(theta_des);
+
+eulerRateVec = [phidot_des; thetadot_des; psidot_des];
+Jacobian_NED2b = [1     0            -sin(theta_des);
+                  0 cos(phi_des) sin(phi_des)*cos(theta_des);
+                  0 -sin(phi_des) cos(phi_des)*cos(theta_des)];
+
+omega_b_des = Jacobian_NED2b * eulerRateVec;
+
+% Unpacking rates
+p_des = omega_b_des(1);
+q_des = omega_b_des(2);
+r_des = omega_b_des(3);
+
+
+%% Control surface setting
+% One more PD loop, we don't care about stationary error with these lower
+% loops
+
+% Gains
+Kp_p = 0.3; Ki_p = 0.1;
+Kp_q = 0.8; Ki_q = 0.5;
+Kp_r = 3.5; Ki_r = 2;
+
+% Errors
+p_err = (p_des - p);
+q_err = -(q_des - q);
+r_err = -(r_des - r);
+
+% PI handling of rate error to generate control command
+dl_cmd = Kp_p * p_err + Ki_p * integral_p_err;
+dl_cmd = max(-dl_max, min(dl_cmd, dl_max));
+if(abs(dl_cmd) < dl_max)
+    integral_p_err = integral_p_err + p_err * Td;
+end
+
+dm_cmd = Kp_q * q_err + Ki_q * integral_q_err;
+dm_cmd = max(-dm_max, min(dm_cmd, dm_max));
+if(abs(dm_cmd) < dm_max)
+    integral_q_err = integral_q_err + q_err * Td;
+end
+
+dn_cmd = Kp_r * r_err + Ki_r * integral_r_err;
+dn_cmd = max(-dn_max, min(dn_cmd, dn_max));
+if(abs(dn_cmd) < dn_max)
+    integral_r_err = integral_r_err + r_err * Td;
+end
+
+% Exporting command as function output
+output = [dl_cmd; dm_cmd; dn_cmd; dT_cmd];
+
+debug = [u; z_desired; theta_des; phi_des; p_des; q_des; r_des];
+
+end
+

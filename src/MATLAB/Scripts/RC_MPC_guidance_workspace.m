@@ -3,11 +3,24 @@ clear all
 close all
 linewidth = 2;
 d2r = pi/180;
-global segmentSelect segment threshold terminate integral_z Td R
-global theta_start
-integral_z = 0;
+global segmentSelect segment threshold terminate integral_z Td R u_prev v_prev
+global g PID_debug_out
+global integral_T integral_e_diff integral_phi_err theta_start dT_start
+global q_err_prev p_err_prev theta_err_prev e_total_prev e_diff_prev phi_prev z_prev
 
+integral_T = 0;
+integral_e_diff = 0;
+integral_phi_err = 0;
+q_err_prev = 0;
+p_err_prev = 0;
+theta_err_prev = 0;
+e_total_prev = 0;
+e_diff_prev = 0;
+
+integral_z = 0;
+g = 9.81;
 terminate = false;
+
 %% Sim and animation nonsense
 simstep = 1e-3; % simulation step [s]
 animstep = 100; % animation step
@@ -24,7 +37,7 @@ threshold = 5;                % initializing segment endpoint detection threshol
 R = 20;
 % Waypoints in NWU
 p0 = [10; 0; 10];
-p1 = [80; 0; 15];
+p1 = [80; 0; 10];
 p2 = [60; 80; 10];
 
 waypointsNWU = [p0 p1 p2];
@@ -54,23 +67,12 @@ end
 
 segment = process_segments(segment);
 
-for(i = 1:length(segment))
-    plot3(segment(i).startPoint(1), segment(i).startPoint(2), segment(i).startAlt, 'ro');
-    hold on
-    plot3(segment(i).endPoint(1), segment(i).endPoint(2), segment(i).endAlt, 'ro');
-
-end
-for i=1:size(waypoints,2)
-    plot3(waypoints(1,i), waypoints(2,i), waypoints(3,i), 'bo')
-end
-axis equal
-grid on
-
 % initial control (trim)
 delta_l = 0;
 delta_m = -0.0945;
 delta_n = 0;
 delta_T = 0.3388;
+dT_start = delta_T;
 
 x0 = [0 0 -10 9.1019 0 1.1921 0 0 0 0 0.1302 0 delta_l delta_m delta_n delta_T]'; % initial conditions (trim)
 u0 = [delta_l delta_m delta_n delta_T]'; % initial control input
@@ -79,6 +81,10 @@ n = length(x0);
 m = length(u0);
 
 theta_start = x0(11);
+phi_prev = x0(12);
+v_prev = norm(x0(4:6), 2);
+u_prev = x0(4);
+z_prev = x0(3);
 
 u = u0;
 x = x0;
@@ -92,11 +98,9 @@ X_out = zeros(n, length(t_sim));       % init output state vector for all steps
 U_out = zeros(m, length(t_sim));        % init control state vector for all steps
 P_goal_out = zeros(3, length(t_sim));   % same thing but for p_goal
 p_goal = zeros(3,1);
-p_ref = zeros(4,1);
-P_ref_out = zeros(4, length(t_sim));
-
-rate_setpoints = zeros(3,1);
-rate_setpoint_out = zeros(3, length(t_sim));
+PID_debug = zeros(7, 1);
+PID_debug_out = zeros(7, length(t_sim));
+debugout = zeros(7, 1);
 % Going from t0 to Tspan
 for i = 1:length(t_sim)+1
 
@@ -106,9 +110,25 @@ for i = 1:length(t_sim)+1
     % if its time to sample, refresh get new updated reference and use it
     % to generate MPC control
     if sample_timer >= Td
-        [p_ref, p_goal] = L1_TECS_guidance(x_sampled(1:3), x_sampled(4:6));   % reference + goal point for debugging
+        Rot_phi = [1 0 0;
+            0 cos(x_sampled(10)) sin(x_sampled(10));
+            0 -sin(x_sampled(10)) cos(x_sampled(10))];
+
+        Rot_theta = [cos(x_sampled(11)) 0 -sin(x_sampled(11));
+            0 1 0;
+            sin(x_sampled(11)) 0 cos(x_sampled(11))];
+
+        Rot_psi = [ cos(x_sampled(12)) sin(x_sampled(12)) 0;
+            -sin(x_sampled(12)) cos(x_sampled(12)) 0;
+            0       0     1];
+
+        R_NED2b = Rot_phi*Rot_theta*Rot_psi;  % rotacija iz NED u body
+        R_b2NED = R_NED2b';
+
+        V = R_b2NED * x_sampled(4:6);
+        [out, p_goal] = L1_TECS_guidance(x_sampled(1:3), V);   % reference + goal point for debugging
         % u = MPC_Controller_w_actuator_dyn(x_sampled, u, p_ref, Td);    % calculating MPC control
-        [u, rate_setpoints] = IPD_Controller(out(1), out(2), out(3), x_sampled);
+        [u, debugout] = IPD_Controller_alt_rates(out(1), out(2), out(3), x_sampled, V);
         sample_timer = 0;   % resetting sample timer
     end
 
@@ -123,8 +143,7 @@ for i = 1:length(t_sim)+1
     X_out(:,i) = x; % storing states for plotting
     U_out(:,i) = u; % storing outputs for plotting
     P_goal_out(:, i) = p_goal;  % storing p_goal for plotting
-    P_ref_out(:,i) = p_ref;
-    rate_setpoint_out(:, i) = rate_setpoints;
+    PID_debug_out(:, i) = debugout;
 
     t_current = t_current + simstep;    % updating current sim time
     fprintf("Current sim time: %f \n", t_current);  % displaying sim time
