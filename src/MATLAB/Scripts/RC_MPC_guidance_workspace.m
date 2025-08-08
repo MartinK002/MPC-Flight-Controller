@@ -25,7 +25,7 @@ terminate = false;
 simstep = 1e-3; % simulation step [s]
 animstep = 100; % animation step
 
-Tspan = 20; % simulation time end
+Tspan = 5; % simulation time end
 Td = 1/50;  % discretization time
 T_NED2NWU = diag([1 -1 -1]);    % Transform from NED to NWU
 T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED
@@ -37,11 +37,13 @@ threshold = 5;                % initializing segment endpoint detection threshol
 R = 20;
 % Waypoints in NWU
 p0 = [10; 0; 10];
-p1 = [80; 0; 10];
-p2 = [60; 80; 10];
+p1 = [150; 0; 20];
+p2 = [100; 100; 15];
+p3 = [10; 100; 15];
+p4 = [10; 0; 10];
 
-waypointsNWU = [p0 p1 p2];
-waypoint_speed = [10 10];   % desired speed on each segment
+waypointsNWU = [p0 p1 p2 p3 p4];
+waypoint_speed = [10 10 9 9];   % desired speed on each segment
 
 % transforming NWU waypoints to NED for use in PP guidance
 for i = 1:size(waypointsNWU, 2)
@@ -74,7 +76,7 @@ delta_n = 0;
 delta_T = 0.3388;
 dT_start = delta_T;
 
-x0 = [0 0 -10 9.1019 0 1.1921 0 0 0 0 0.1302 0 delta_l delta_m delta_n delta_T]'; % initial conditions (trim)
+x0 = [10 30 -10 9.1019 0 1.1921 0 0 0 0 0.1302 0 delta_l delta_m delta_n delta_T]'; % initial conditions (trim)
 u0 = [delta_l delta_m delta_n delta_T]'; % initial control input
 
 n = length(x0);

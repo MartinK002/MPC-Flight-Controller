@@ -111,7 +111,7 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
     T2 = p_1;
 
     % Calculating lookahead arc length
-    P_L = 3;
+    P_L = 5;
 
     q_L = P_L * zeta_L/pi;
 

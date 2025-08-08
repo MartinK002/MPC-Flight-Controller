@@ -32,20 +32,19 @@ Tsim = t_sim(1:i);
 % phi_anim = interp1(Tsim, phi, [0:1/animstep:Tspan]);
 % theta_anim = interp1(Tsim, theta, [0:1/animstep:Tspan]);
 % psai_anim = interp1(Tsim, psi, [0:1/animstep:Tspan]);
+graph_len = i;
 
 %% Drawing the results
 
 figure(1);
 L = 0.5;
 
-graph_len = i;
-
 traj_cnt = 1;
 r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));
 
 r_NED =  [x_pos; y_pos; z_pos];
 
-filename = 'wp_tracking1.gif';
+% filename = 'wp_tracking_4point.gif';
 
 for k=1:animstep:length(Tsim)
 
@@ -99,16 +98,16 @@ for k=1:animstep:length(Tsim)
     pause(0.1);
 
     % Getting gif
-    drawnow
-    frame = getframe(gcf);
-    im = frame2im(frame);
-    [imind, cm] = rgb2ind(im, 256);
-
-    if k == 1
-        imwrite(imind, cm, filename, 'gif', 'Loopcount', inf, 'DelayTime', 0.05);
-    else
-        imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
-    end
+    % drawnow
+    % frame = getframe(gcf);
+    % im = frame2im(frame);
+    % [imind, cm] = rgb2ind(im, 256);
+    % 
+    % if k == 1
+    %     imwrite(imind, cm, filename, 'gif', 'Loopcount', inf, 'DelayTime', 0.05);
+    % else
+    %     imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
+    % end
 
     if k < length(Tsim) - 1
         cla;

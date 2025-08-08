@@ -113,8 +113,8 @@ r_des = omega_b_des(3);
 
 % Gains
 Kp_p = 0.3; Ki_p = 0.1;
-Kp_q = 0.8; Ki_q = 0.5;
-Kp_r = 3.5; Ki_r = 2;
+Kp_q = 0.3; Ki_q = 0.8;
+Kp_r = 1.5; Ki_r = 1;
 
 % Errors
 p_err = (p_des - p);

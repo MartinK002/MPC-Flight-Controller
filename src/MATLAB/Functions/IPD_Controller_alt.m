@@ -97,7 +97,7 @@ r_des = 0;
 
 % Gains
 Kp_p = 0.5; Kd_p = 0;
-Kp_q = 1; Kd_q = 0.01;
+Kp_q = 0.8; Kd_q = 0;
 Kp_r = 0;
 
 % Errors
