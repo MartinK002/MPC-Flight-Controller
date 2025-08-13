@@ -1,6 +1,8 @@
 clc
 clear
-
+% This script calculates the inertia tensor of the airframe of the plane.
+% The calculation is based on the use of primitive shapes to work out the
+% inertia values of the complex airplane geometry.
 %% TRUP AVIONA
 R2 = 5.415e-2;
 r1 = 2.25e-2;

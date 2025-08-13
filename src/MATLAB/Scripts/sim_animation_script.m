@@ -1,3 +1,6 @@
+% This script, when run after the guidance workspace script, draws the
+% trajectory of the plane in the NWU coordinate system for visualization.
+
 %% Extracting values
 
 x_pos = X_out(1,1:i); % x pozicija
@@ -37,7 +40,7 @@ graph_len = i;
 %% Drawing the results
 
 figure(1);
-L = 0.5;
+L = 1;
 
 traj_cnt = 1;
 r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));
@@ -46,8 +49,11 @@ r_NED =  [x_pos; y_pos; z_pos];
 
 % filename = 'wp_tracking_4point.gif';
 
-for k=1:animstep:length(Tsim)
-
+for k=1:animstep:length(Tsim)-1
+    if k < length(Tsim) - 2
+        cla;
+    end
+    
     Rot_phi = [1 0 0;
                0 cos(phi(k)) sin(phi(k));
                0 -sin(phi(k)) cos(phi(k))];
@@ -109,10 +115,7 @@ for k=1:animstep:length(Tsim)
     %     imwrite(imind, cm, filename, 'gif', 'WriteMode', 'append', 'DelayTime', 0.05);
     % end
 
-    if k < length(Tsim) - 1
-        cla;
-        traj_cnt = traj_cnt + 1;
-    end
+    traj_cnt = traj_cnt + 1;
 
 
 end

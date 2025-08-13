@@ -1,3 +1,6 @@
+% This script interpolates the nonlinearity factor Kf of control surfaces
+% based on data from literature.
+
 x = linspace(10, 20, 4);
 Kf = [1 0.98 0.9 0.775];
 Kfl = [1 0.987 0.958 0.871];

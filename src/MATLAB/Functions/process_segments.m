@@ -109,5 +109,18 @@ end
 
 processedSegments = processedSegments(2:end);
 
+for i = 1:length(segment)
+    if (strcmp(segment(i).mode, 'line') && i < length(segment))
+        if (strcmp(segment(i+1).mode, 'arcTransition') || strcmp(segment(i+1).mode, 'loiter'))
+            segment(i).endPoint = segment(i+1).startPoint;
+            segment(i).endAlt = segment(i+1).startAlt;
+        end
+        if (i>1 && (strcmp(segment(i-1).mode, 'arcTransition')))
+            segment(i).startPoint = segment(i-1).endPoint;
+            segment(i).startAlt = segment(i-1).endAlt;
+        end
+
+    end
+end
 end
 
