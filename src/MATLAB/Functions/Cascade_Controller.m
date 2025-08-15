@@ -1,11 +1,24 @@
-function [output, debug] = IPD_Controller_alt_rates(phi_des, u, z_desired, x0, V)
-%IPD_CONTROLLER Summary of this function goes here
-%   Detailed explanation goes here
-
-% loops: angles -> rates -> control deflections
-% loop structure: -I-PD on only important outputs to ensure correct tracking
-%                  with minimal SS error
-%                 - PD on everything below
+function [output, debug] = Cascade_Controller(phi_des, u, z_desired, x0, V)
+%Cascade_Controller(phi_des, u, z_desired, x0, V) function which
+%   computes reference values of flight variables such as angles, rates and
+%   control deflections
+% Inputs are desired roll, forward velocity and altitude (from L1), current
+% state vector and current NED velocity vector.
+%
+% The controller is made of several loops in a cascade:
+%   1.  - Velocity control via PI-D (doesn't feed into anything else)
+%       - Altitude control via PI-D : generates pitch angle SP
+%   2.  - Roll, pitch setpoint converted into respective angular rate SP
+%         via P control
+%       - Yaw rate setpoint generated from roll and pitch using coordinated
+%         turn "algorithm"
+%       - Euler angle rates are converted to body axis rates (p,q,r) via
+%         Jacobian
+%   3.  - Body axis rates are converted into aileron, elevator and rudder
+%         control signal via PI
+%
+% All outputs are saturated and anti-windup measures are taken where
+% applicable.
 
 global theta_start dT_start Td
 global u_prev z_prev

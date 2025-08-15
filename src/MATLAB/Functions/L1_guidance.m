@@ -1,14 +1,21 @@
-function [out, debug] = L1_TECS_guidance(P, V)
-%L1_GUIDANCE Summary of this function goes here
-%   Detailed explanation goes here
+function [out, debug] = L1_guidance(P, V)
+%L1_guidance(P,V) function which computes roll angle, speed and altitude
+% reference values w.r.t. waypoint geometry, current speed and current
+% position
+%   The function takes position (P) and velocity in NED frame (V) as input.
+%   Using this info and according to a globally defined segment struct,
+%   which contains waypoint segment info, L1 based guidance is performed,
+%   generating a desired roll angle, speed and altitude (z position in NED)
 
 % TODO: -implement case where path is circular arc ** done
-%       -implement fix for situation where plane is far off track when
+%       -implement fix for situation where plane is far off track when **
 %        guidance starts ** will be handled in waypoint preparation phase
 %                           where arc transitions are added and such
+%       - remove legacy code
+%       - make transition to loiter more robust and less aggressive
 
-global segmentSelect threshold terminate segment g u_prev Td loitThreshold
-persistent phi_span deltaP_c_prev turns
+global segmentSelect threshold terminate segment g loitThreshold
+persistent phi_span prevBearing turns
 if isempty(phi_span)
     phi_span = 0;
 end
@@ -16,8 +23,9 @@ if isempty(turns)
     turns = 0;
 end
 
-zeta_L = 0.707;
-phi_max = deg2rad(45);
+% Misc parameters
+zeta_L = 0.707; % guidance damping factor
+phi_max = deg2rad(45);  % max roll reference absolute value
 
 %% Getting current segment
 currentSegment = segment(segmentSelect);
@@ -40,6 +48,7 @@ v_G = norm(V_G, 2);
 p = P(1:2);
 z = P(3);
 
+% Guidance for line segment case
 if(isequal(currentSegment.mode, 'line'))
 
     d = p_1 - p_0;  % current segment
@@ -95,6 +104,7 @@ if(isequal(currentSegment.mode, 'line'))
     p_goal = [p_goal; z_goal];
 
 
+% Guidance for arc transition segment
 elseif (isequal(currentSegment.mode, 'arcTransition'))
 
     d = p_1 - p_0;  % current segment
@@ -162,26 +172,26 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
 
     p_goal = [p_goal; z_goal];
 
+% Guidance for loiter segment case
 else
   
     d = p_1 - p_0;  % current segment
     v = p - p_0;    % difference between real position and start of line segment
     e = p_1 - p;    % difference between endpoint and real position
 
-    phi_tot = 2 * pi * numTurns;
+    phi_tot = 2 * pi * numTurns;    % total required angle span by loitering
 
     % Check to see if distance to endpoint of current segment is below
-    % threshold
+    % threshold and if turns are complete
     if norm(e,2) < threshold && turns >= numTurns
         segmentSelect = segmentSelect + 1;
         phi_span = 0;
         turns = 0;
+        prevBearing = 0;
         if segmentSelect >= length(segment) + 1
             terminate = true;
             fprintf("Guidance terminated. Final waypoint reached. \n")
         end
-    elseif norm(e,2) < threshold
-        turns = turns + 1;
     end
     % Saving start and end point into T1 and T2 for the sake of sticking to
     % notation
@@ -206,15 +216,23 @@ else
 
     deltaP_c = p_c - C;
 
-    if(isempty(deltaP_c_prev))
-        deltaP_c_prev = p_c - C;
+    if(isempty(prevBearing))
+        prevBearing = atan2(deltaP_c(2), deltaP_c(1));
     end
 
-    deltaPhi = acos( dot(deltaP_c, deltaP_c_prev) / (norm(deltaP_c, 2) * norm(deltaP_c_prev, 2)));
+    currBearing = atan2(p_c(2) - C(2), p_c(1) - C(1));
+    deltaPhi = currBearing - prevBearing;
+    
+    % wrap to (-pi, pi]
+    if deltaPhi >  pi, deltaPhi = deltaPhi - 2*pi; end
+    if deltaPhi <= -pi, deltaPhi = deltaPhi + 2*pi; end
 
-    deltaP_c_prev = deltaP_c;
+    phi_span = phi_span + deltaPhi;
+    prevBearing = currBearing;
 
-    t1c = T1 - C; t2c = T2 - C;
+    turns = floor(abs(phi_span)/(2*pi));
+
+    t1c = T1 - C; 
 
     phi_L = L1 / R * s_loit; % angle spanned by lookahead arc
 
@@ -223,8 +241,6 @@ else
     phi_goal = acos( dot((t1c), (p_goal - C(1:2))) / (norm(t1c, 2) * norm((p_goal - C(1:2)), 2)));  % angle spanned by goal point on arc
 
     phi_closest = acos( dot(t1c, p_c - C(1:2)) / (norm(t1c, 2) * norm(p_c - C(1:2), 2)) );  % angle spanned by closest point on arc
-
-    phi_span = phi_span + deltaPhi;
 
     if(phi_goal > phi_tot)
         p_goal = T2;   % capping goal point to end of arc
@@ -255,8 +271,6 @@ phi_des = max(-phi_max, min(atan2(a_ref, g), phi_max));
 
 
 %% Altitude and speed control references
-u_dot = (u - u_prev) / Td;
-u_prev = u;
 
 % output
 out = [phi_des; u; z_desired];
