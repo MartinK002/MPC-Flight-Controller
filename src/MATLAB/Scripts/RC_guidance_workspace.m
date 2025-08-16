@@ -40,7 +40,7 @@ terminate = false;
 simstep = 1e-3; % simulation step [s]
 animstep = 200; % animation step
 
-Tspan = 50; % simulation time end
+Tspan = 80; % simulation time end
 Td = 1/50;  % discretization time
 T_NED2NWU = diag([1 -1 -1]);    % Transform from NED to NWU
 T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED
@@ -61,6 +61,7 @@ for i = 1:length(segment)
     else
         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).special.centerPoint; segment(i).startAlt]];
         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).startPoint; segment(i).startAlt]];
+        waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).endPoint; segment(i).endAlt]];
     end
 end
 

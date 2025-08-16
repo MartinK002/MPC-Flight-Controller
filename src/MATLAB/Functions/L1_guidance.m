@@ -230,7 +230,7 @@ else
     phi_span = phi_span + deltaPhi;
     prevBearing = currBearing;
 
-    turns = floor(abs(phi_span)/(2*pi));
+    turns = abs(phi_span)/(2*pi);
 
     t1c = T1 - C; 
 
