@@ -40,7 +40,7 @@ terminate = false;
 simstep = 1e-3; % simulation step [s]
 animstep = 200; % animation step
 
-Tspan = 80; % simulation time end
+Tspan = 100; % simulation time end
 Td = 1/50;  % discretization time
 T_NED2NWU = diag([1 -1 -1]);    % Transform from NED to NWU
 T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED

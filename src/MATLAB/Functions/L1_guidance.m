@@ -187,7 +187,7 @@ else
         segmentSelect = segmentSelect + 1;
         phi_span = 0;
         turns = 0;
-        prevBearing = 0;
+        prevBearing = [];
         if segmentSelect >= length(segment) + 1
             terminate = true;
             fprintf("Guidance terminated. Final waypoint reached. \n")
