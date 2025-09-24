@@ -8,12 +8,12 @@ This repo is to document the software development of an autopilot system based o
 The list will change as modules are added/removed/ but for now the list is:
 
 ## Sensors
-ICM20948 - IMU with accelerometer, gyroscope and magnetometer (with a temperature sensor to boot but its gonna remain unused) - see ICM_suite.h library in src/C&C++/include
-BMP390 - Barometric pressure sensor module used for PX4 (library to be made)
-MS5611 - static pressure sensor used in airspeed measurement module via pitot tube (used commonly with px4)
+- ICM20948 - IMU with accelerometer, gyroscope and magnetometer (with a temperature sensor to boot but its gonna remain unused) - see ICM_suite.h library in src/C&C++/include
+- BMP390 - Barometric pressure sensor module used for PX4 (library to be made)
+- MS5611 - static pressure sensor used in airspeed measurement module via pitot tube (used commonly with px4)
 
 ## MCU
-STM32F411CEU6 "Black Pill" - 100MHz + FPU and integrated SWD debug pins
+- STM32F411CEU6 "Black Pill" - 100MHz + FPU and integrated SWD debug pins
 
 # What is used in terms of dev environment
 For simplicity (and because VS Code is a very neat and customizable editor) PlatformIO is used, configured to allow for flashing via JLink debugger. Building of SW is also done within PIO for 
