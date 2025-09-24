@@ -107,8 +107,6 @@ if(isequal(currentSegment.mode, 'line'))
 % Guidance for arc transition segment
 elseif (isequal(currentSegment.mode, 'arcTransition'))
 
-    d = p_1 - p_0;  % current segment
-    v = p - p_0;    % difference between real position and start of line segment
     e = p_1 - p;    % difference between endpoint and real position
 
     % Check to see if distance to endpoint of current segment is below
@@ -175,8 +173,6 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
 % Guidance for loiter segment case
 else
   
-    d = p_1 - p_0;  % current segment
-    v = p - p_0;    % difference between real position and start of line segment
     e = p_1 - p;    % difference between endpoint and real position
 
     phi_tot = 2 * pi * numTurns;    % total required angle span by loitering

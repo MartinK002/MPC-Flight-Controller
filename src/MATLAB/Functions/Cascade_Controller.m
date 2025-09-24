@@ -66,7 +66,7 @@ r = x0(9);
 phi = x0(10);
 theta = x0(11);
 
-%% TECS reference setting
+%% Altitude and velocity error calculation
 z_error = -(z_desired - z);
 u_error = u - u_real;
 

@@ -2,7 +2,6 @@ function [A, B] = num_linearize(x0, u0)
 %NUM_LINEARIZE Summary of this function goes here
 %   Detailed explanation goes here
 
-global terminate
 eps = 1e-6;
 n = length(x0);
 m = length(u0);
@@ -28,7 +27,6 @@ end
 
 if any(isnan(A(:))) || any(isnan(B(:)))
     error("NaN in A or B");
-    terminate = true;
 end
 
 end
