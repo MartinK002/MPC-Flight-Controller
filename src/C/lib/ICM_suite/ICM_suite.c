@@ -23,6 +23,7 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
         case ICM_ACCEL_SCALE_16: accel_scale_factor = 2048.0f;  break;
     }
 
+    // ICM20948 setup sequence
     // Step 1: Reset module
     // Step 1.1: Go to bank 0
     SPI_write(ICM_REG_BANK_SEL, ICM_BANK_0);
@@ -45,7 +46,7 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
     // Step 4: Set interface to SPI only
     temp = 0x10;
-    SPI_write(ICM_USER_CTRL, temp);     // Reset I2C Slave module and put the serial interface in SPI mode only
+    SPI_write(ICM_USER_CTRL, temp);    // Reset I2C Slave module and put the serial interface in SPI mode only
     HAL_Delay(5);
 
     // Step 5: Disable gyro low pass filter
@@ -73,6 +74,10 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     // Step 9: Return to bank 0
     SPI_write(ICM_REG_BANK_SEL, ICM_BANK_0);
     HAL_Delay(5);
+
+    // Step 10: set bypass mode enabled
+    temp = 0x02;
+    SPI_write(ICM_INT_PIN_CONFIG, temp);
 
     uint8_t status = SPI_read(ICM_WHO_AM_I);
     HAL_Delay(100);
@@ -133,4 +138,69 @@ void ICM_read_accel_gyro_int(int16_t data[6]) {
     for (int i = 0; i < 6; i++) {
         data[i] = (int16_t)((rx[2*i + 1] << 8) | rx[2*i + 2]);
     }
+}
+
+bool ICM_read_mag(float data[3], uint8_t status[2]) {
+    const uint8_t startReg = ICM_MAG_DATA_START_REG | 0x80; // MSB=1 for SPI read
+    // we are reading 8 bytes of info, 1st byte is status1, 2nd - 7th is magnetometer data, 8th is status2
+    uint8_t tx[9] = {0};  // first byte is reg, rest are dummy bytes for reading
+    uint8_t rx[9] = {0};
+
+    tx[0] = startReg;
+
+    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 9, HAL_MAX_DELAY);
+    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
+
+    // 
+    status[0] = rx[1];
+    status[1] = rx[8];
+
+    if(!(status[0] & 0x01)) return false; // data ready check
+
+    if((status[1] & 0x08) != 0x08){ // HOFL check
+        int16_t rawX = (int16_t)((rx[3] << 8) | rx[2]);
+        int16_t rawY = (int16_t)((rx[5] << 8) | rx[4]); 
+        int16_t rawZ = (int16_t)((rx[7] << 8) | rx[6]);
+        data[0] = rawX * 0.1499f;
+        data[1] = rawY * 0.1499f;
+        data[2] = rawZ * 0.1499f;
+        return true;
+    }
+    else {  // dont update data if overflow
+        return false;
+    }
+}
+
+bool ICM_read_mag_int(int16_t data[3], uint8_t status[2]) {
+    const uint8_t startReg = ICM_MAG_DATA_START_REG | 0x80; // MSB=1 for SPI read
+    // we are reading 8 bytes of info, 1st byte is status1, 2nd - 7th is magnetometer data, 8th is status2
+    uint8_t tx[9] = {0};  // first byte is reg, rest are dummy bytes for reading
+    uint8_t rx[9] = {0};
+
+    tx[0] = startReg;
+
+    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 9, HAL_MAX_DELAY);
+    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
+
+    // 
+    status[0] = rx[1];
+    status[1] = rx[8];
+
+    if(!(status[0] & 0x01)) return false; // data ready check
+
+    if((status[1] & 0x08) != 0x08){ // HOFL check
+        int16_t rawX = (int16_t)((rx[3] << 8) | rx[2]);
+        int16_t rawY = (int16_t)((rx[5] << 8) | rx[4]); 
+        int16_t rawZ = (int16_t)((rx[7] << 8) | rx[6]);
+        data[0] = rawX;
+        data[1] = rawY;
+        data[2] = rawZ;
+        return true;
+    }
+    else {  // dont update data if overflow
+        return false;
+    }
+
 }

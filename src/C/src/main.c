@@ -20,9 +20,10 @@
 #include "main.h"
 #include "usb_device.h"
 #include "usbd_cdc_if.h"
-#include "ICM_suite.h"
 #include "SPI_suite.h"
-#include <stdbool.h> 
+#include "ICM_suite.h"
+#include "I2C_suite.h"
+#include "BMP390_suite.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -45,6 +46,8 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+I2C_HandleTypeDef hi2c1;
+
 SPI_HandleTypeDef hspi1;
 
 /* USER CODE BEGIN PV */
@@ -55,13 +58,13 @@ SPI_HandleTypeDef hspi1;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_SPI1_Init(void);
+static void MX_I2C1_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
 /* USER CODE END 0 */
 
 /**
@@ -72,7 +75,6 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -95,23 +97,22 @@ int main(void)
   MX_GPIO_Init();
   MX_SPI1_Init();
   MX_USB_DEVICE_Init();
+  MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-  uint8_t status = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_2);
+  uint8_t whoami = BMP390_initialize();
   /* USER CODE END 2 */
-  int16_t imuData[6];
-  bool done = false;
-  int cnt = 0;
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    ICM_read_accel_gyro_int(imuData);
-    if (~(imuData[0] == -1 || imuData[1] == -1 || imuData[2] == -1 || imuData[3] == -1 || imuData[4] == -1 || imuData[5] == -1)){
-      char buf[100];
-      int len = snprintf(buf, sizeof(buf), "%d %d %d %d %d %d\r\n", imuData[0], imuData[1], imuData[2], imuData[3], imuData[4], imuData[5]);
-      CDC_Transmit_FS((uint8_t*)buf, len);
-      HAL_Delay(5);
-    }
+    /* USER CODE END WHILE */
+    int32_t press = (int32_t)BMP390_read_pres();
+    char buf[100];
+    int len = snprintf(buf, sizeof(buf), "whoami: %d press: %ld\r\n", whoami, press);
+    CDC_Transmit_FS((uint8_t*)buf, len);
+
+    HAL_Delay(20);
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
@@ -160,6 +161,40 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief I2C1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_I2C1_Init(void)
+{
+
+  /* USER CODE BEGIN I2C1_Init 0 */
+
+  /* USER CODE END I2C1_Init 0 */
+
+  /* USER CODE BEGIN I2C1_Init 1 */
+
+  /* USER CODE END I2C1_Init 1 */
+  hi2c1.Instance = I2C1;
+  hi2c1.Init.ClockSpeed = 100000;
+  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
+  hi2c1.Init.OwnAddress1 = 0;
+  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
+  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+  hi2c1.Init.OwnAddress2 = 0;
+  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN I2C1_Init 2 */
+
+  /* USER CODE END I2C1_Init 2 */
+
 }
 
 /**
@@ -216,6 +251,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOH_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
+  __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);

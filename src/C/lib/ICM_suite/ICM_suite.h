@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "stm32f4xx_hal.h"
+#include <stdbool.h>
 
 #define ICM_WHO_AM_I 0x00
 
@@ -16,6 +17,15 @@
 #define ICM_USER_CTRL 0x03
 #define ICM_GYRO_CONFIG_1 0x01
 #define ICM_ACCEL_CONFIG 0x14
+#define ICM_INT_PIN_CONFIG 0x0F
+#define ICM_I2C_MST_CTRL 0x01
+#define ICM_I2C_MST_DELAY_CTRL 0x02
+#define ICM_I2C_SLV0_CTRL 0x05
+#define ICM_I2C_SLV0_ADDR 0x03
+#define ICM_I2C_SLV0_REG 0x04
+#define ICM_I2C_SLV0_D0 0x06
+#define ICM_I2C_ODR_CONFIG 0x00
+#define ICM_LP_CONFIG 0x05
 
 #define ICM_GYRO_SCALE_250 0x00
 #define ICM_GYRO_SCALE_500 0x02
@@ -34,6 +44,7 @@
 #define ICM_GYRO_XOUT_H 0x33
 #define ICM_GYRO_YOUT_H 0x35
 #define ICM_GYRO_ZOUT_H 0x37
+#define ICM_MAG_DATA_START_REG 0x3B
 
 
 uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale);
@@ -43,5 +54,8 @@ float ICM_read_accel(uint8_t axis);
 
 void ICM_read_accel_gyro(volatile float data[6]);
 void ICM_read_accel_gyro_int(int16_t data[6]);
+
+bool ICM_read_mag(float data[3], uint8_t status[2]);
+bool ICM_read_mag_int(int16_t data[3], uint8_t status[2]);
 
 #endif
