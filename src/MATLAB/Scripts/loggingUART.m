@@ -11,7 +11,7 @@ s = serialport(port, baud);
 configureTerminator(s, "LF"); % or "CR/LF" depending on CubeMX CDC settings
 
 % === PREPARE LOG FILE ===
-logfile = fopen("../../../signals/AK09916 log.txt", "w");
+logfile = fopen("../../../signals/BMP390 log.txt", "w");
 
 disp("Logging... press Ctrl+C to stop")
 

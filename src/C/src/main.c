@@ -107,12 +107,12 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-    int32_t press = (int32_t)BMP390_read_pres();
+    int32_t press = (int32_t)(BMP390_read_pres()*1000);
     char buf[100];
-    int len = snprintf(buf, sizeof(buf), "whoami: %d press: %ld\r\n", whoami, press);
+    int len = snprintf(buf, sizeof(buf), "%ld\r\n", press);
     CDC_Transmit_FS((uint8_t*)buf, len);
 
-    HAL_Delay(20);
+    HAL_Delay(10);
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
