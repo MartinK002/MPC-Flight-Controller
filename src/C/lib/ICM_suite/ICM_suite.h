@@ -4,8 +4,12 @@
 #include <stdint.h>
 #include "stm32f4xx_hal.h"
 #include <stdbool.h>
+#include "pin_definitions.h"
+#include "SPI_suite.h"
+#include "I2C_suite.h"
 
 #define ICM_WHO_AM_I 0x00
+#define ICM_SPI_COMM_TOUT 500
 
 #define ICM_BANK_0 0x00
 #define ICM_BANK_1 0x10
@@ -44,7 +48,12 @@
 #define ICM_GYRO_XOUT_H 0x33
 #define ICM_GYRO_YOUT_H 0x35
 #define ICM_GYRO_ZOUT_H 0x37
-#define ICM_MAG_DATA_START_REG 0x3B
+
+#define ICM_MAG_SLAVE_ADDR 0x0C
+#define ICM_MAG_DATA_START_REG 0x10
+#define ICM_MAG_CTRL2 0x31
+#define ICM_MAG_CTRL3 0x32
+#define ICM_MAG_WHOAMI 0x01
 
 
 uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale);
@@ -55,7 +64,6 @@ float ICM_read_accel(uint8_t axis);
 void ICM_read_accel_gyro(volatile float data[6]);
 void ICM_read_accel_gyro_int(int16_t data[6]);
 
-bool ICM_read_mag(float data[3], uint8_t status[2]);
-bool ICM_read_mag_int(int16_t data[3], uint8_t status[2]);
+void ICM_read_mag(float data[3]);
 
 #endif

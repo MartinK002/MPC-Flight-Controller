@@ -99,7 +99,8 @@ int main(void)
   MX_USB_DEVICE_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-  uint8_t whoami = BMP390_initialize();
+  uint8_t whoami = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_2);
+  float mag[3];
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -107,12 +108,17 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-    int32_t press = (int32_t)(BMP390_read_pres()*1000);
+    ICM_read_mag(mag);
+
+    int16_t magX = mag[0];
+    int16_t magY = mag[1];
+    int16_t magZ = mag[2];
+
     char buf[100];
-    int len = snprintf(buf, sizeof(buf), "%ld\r\n", press);
+    int len = snprintf(buf, sizeof(buf), "%d %d %d\r\n", magX, magY, magZ);
     CDC_Transmit_FS((uint8_t*)buf, len);
 
-    HAL_Delay(10);
+    HAL_Delay(20);
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */

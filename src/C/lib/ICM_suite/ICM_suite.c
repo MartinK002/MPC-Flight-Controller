@@ -1,7 +1,5 @@
 #include "ICM_suite.h"
-#include <main.h>
-#include "pin_definitions.h"
-#include "SPI_suite.h"
+
 extern SPI_HandleTypeDef hspi1;
 
 static float gyro_scale_factor = 1.0f;  // private to this file
@@ -71,18 +69,110 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     SPI_write(ICM_ACCEL_CONFIG, ICM_ACCEL_SCALE_2);
     HAL_Delay(5);
 
-    // Step 9: Return to bank 0
+
+    // mag setup starts here
+    // Align ODR
+    SPI_write(0x09, 1);
+    HAL_Delay(5);
+
+    // Go to bank 0
     SPI_write(ICM_REG_BANK_SEL, ICM_BANK_0);
     HAL_Delay(5);
 
-    // Step 10: set bypass mode enabled
-    temp = 0x02;
-    SPI_write(ICM_INT_PIN_CONFIG, temp);
+    // Reset I2C master
+    temp = SPI_read(ICM_USER_CTRL);
+    temp |= (1 << 1);
+    SPI_write(ICM_USER_CTRL, temp);
+    HAL_Delay(100);
 
+    // Enable I2C master
+    temp = SPI_read(ICM_USER_CTRL);
+    temp |= (1 << 5);
+    SPI_write(ICM_USER_CTRL, temp);
+    HAL_Delay(10);
+
+    // go to bank 3
+    SPI_write(ICM_REG_BANK_SEL, ICM_BANK_3);
+    HAL_Delay(5);
+
+    // set internal i2c freq to 400kHz
+    SPI_write(ICM_I2C_MST_CTRL, 0x07);
+    HAL_Delay(10);
+
+    // Bank 0
+    SPI_write(ICM_REG_BANK_SEL, ICM_BANK_0);
+    HAL_Delay(5);
+
+    // set master to duty cycle mode
+    SPI_write(ICM_LP_CONFIG, (1 << 6)); // i2c master in duty cycle mode
+    HAL_Delay(10);
+
+    // Bank 3
+    SPI_write(ICM_REG_BANK_SEL, ICM_BANK_3);
+    HAL_Delay(5);
+
+    // set master ODR to 137 Hz (master will poll 137 times per second)
+    SPI_write(ICM_I2C_ODR_CONFIG, 0x03);
+    HAL_Delay(10);
+
+    // Reset magnetometer
+    SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR);
+    SPI_write(ICM_I2C_SLV0_REG, ICM_MAG_CTRL3);
+    SPI_write(ICM_I2C_SLV0_D0, 0x01);
+    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 0x01);
+    HAL_Delay(50);
+
+    // Power up mag and place in continuous mode 4 (100Hz update rate)
+    SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR);
+    SPI_write(ICM_I2C_SLV0_REG, ICM_MAG_CTRL2);
+    SPI_write(ICM_I2C_SLV0_D0, (1 << 3));
+    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 0x01);
+    HAL_Delay(50);
+
+    // Initiate I2C transaction between master and mag, it should repeat at 137Hz
+    SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR | 0x80);
+    SPI_write(ICM_I2C_SLV0_REG, 0x10);
+    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 9);
+    HAL_Delay(100);
+
+    // Bank 0 to be able to read data
+    SPI_write(ICM_REG_BANK_SEL, ICM_BANK_0);
+    HAL_Delay(5);
+
+    // Whoami for comms test
     uint8_t status = SPI_read(ICM_WHO_AM_I);
     HAL_Delay(100);
 
     return status;
+}
+
+void ICM_read_mag(float data[3]){
+
+    // Note: AK09916 mag register map lists Status 1 (0x10), mag data (0x11 - 0x16), Status 2 (0x18).
+    //       Address 0x17 is unused, but must be read as if it exists when burst reading with SPI.
+    //       Care must be taken to ensure 0x17 address does not get incorporated into any valid data!
+
+    const uint8_t startReg =  0x3B | 0x80;
+    uint8_t tx[10];
+    uint8_t rx[10];
+
+    tx[0] = startReg;
+
+    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 10, ICM_SPI_COMM_TOUT);
+    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
+
+    uint8_t status1 = rx[1]; //10
+    uint8_t status2 = rx[9]; //18
+
+    int16_t rawX = (int16_t)((rx[3] << 8) | rx[2]); //12 11
+    int16_t rawY = (int16_t)((rx[5] << 8) | rx[4]); //14 13
+    int16_t rawZ = (int16_t)((rx[7] << 8) | rx[6]); //16 15
+
+    data[0] = rawX * 0.1499f;
+    data[1] = rawY * 0.1499f;
+    data[2] = rawZ * 0.1499f;
+
 }
 
 float ICM_read_gyro(uint8_t axis){
@@ -112,7 +202,7 @@ void ICM_read_accel_gyro(volatile float data[6]) {
     for (int i = 1; i < 13; i++) tx[i] = 0x00;
 
     HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 13, HAL_MAX_DELAY);
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 13, ICM_SPI_COMM_TOUT);
     HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
 
     // rx[1..12] now contains 12 bytes: gyro X/Y/Z and accel X/Y/Z
@@ -131,76 +221,11 @@ void ICM_read_accel_gyro_int(int16_t data[6]) {
     for (int i = 1; i < 13; i++) tx[i] = 0x00;
 
     HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 13, HAL_MAX_DELAY);
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 13, ICM_SPI_COMM_TOUT);
     HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
 
     // rx[1..12] now contains 12 bytes: gyro X/Y/Z and accel X/Y/Z
     for (int i = 0; i < 6; i++) {
         data[i] = (int16_t)((rx[2*i + 1] << 8) | rx[2*i + 2]);
     }
-}
-
-bool ICM_read_mag(float data[3], uint8_t status[2]) {
-    const uint8_t startReg = ICM_MAG_DATA_START_REG | 0x80; // MSB=1 for SPI read
-    // we are reading 8 bytes of info, 1st byte is status1, 2nd - 7th is magnetometer data, 8th is status2
-    uint8_t tx[9] = {0};  // first byte is reg, rest are dummy bytes for reading
-    uint8_t rx[9] = {0};
-
-    tx[0] = startReg;
-
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 9, HAL_MAX_DELAY);
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
-
-    // 
-    status[0] = rx[1];
-    status[1] = rx[8];
-
-    if(!(status[0] & 0x01)) return false; // data ready check
-
-    if((status[1] & 0x08) != 0x08){ // HOFL check
-        int16_t rawX = (int16_t)((rx[3] << 8) | rx[2]);
-        int16_t rawY = (int16_t)((rx[5] << 8) | rx[4]); 
-        int16_t rawZ = (int16_t)((rx[7] << 8) | rx[6]);
-        data[0] = rawX * 0.1499f;
-        data[1] = rawY * 0.1499f;
-        data[2] = rawZ * 0.1499f;
-        return true;
-    }
-    else {  // dont update data if overflow
-        return false;
-    }
-}
-
-bool ICM_read_mag_int(int16_t data[3], uint8_t status[2]) {
-    const uint8_t startReg = ICM_MAG_DATA_START_REG | 0x80; // MSB=1 for SPI read
-    // we are reading 8 bytes of info, 1st byte is status1, 2nd - 7th is magnetometer data, 8th is status2
-    uint8_t tx[9] = {0};  // first byte is reg, rest are dummy bytes for reading
-    uint8_t rx[9] = {0};
-
-    tx[0] = startReg;
-
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, 9, HAL_MAX_DELAY);
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
-
-    // 
-    status[0] = rx[1];
-    status[1] = rx[8];
-
-    if(!(status[0] & 0x01)) return false; // data ready check
-
-    if((status[1] & 0x08) != 0x08){ // HOFL check
-        int16_t rawX = (int16_t)((rx[3] << 8) | rx[2]);
-        int16_t rawY = (int16_t)((rx[5] << 8) | rx[4]); 
-        int16_t rawZ = (int16_t)((rx[7] << 8) | rx[6]);
-        data[0] = rawX;
-        data[1] = rawY;
-        data[2] = rawZ;
-        return true;
-    }
-    else {  // dont update data if overflow
-        return false;
-    }
-
 }

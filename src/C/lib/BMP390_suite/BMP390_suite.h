@@ -26,6 +26,7 @@ struct BMPCalibStruct{
     float t_lin;
 }BMPCalibData;
 
+#define BMP_I2C_COMM_TOUT 500
 #define BMP_SLAVE_ADDR (0x77 << 1)
 #define BMP_PRES_DATA 0x04
 #define BMP_TEMP_DATA 0x07

@@ -41,7 +41,7 @@ uint8_t BMP390_initialize(){
 uint32_t BMP390_read_pres_int(){
     
     uint8_t buf[3];
-    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_PRES_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, HAL_MAX_DELAY);
+    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_PRES_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, BMP_I2C_COMM_TOUT);
     uint32_t raw = ((uint32_t)buf[2] << 16) | ((uint32_t)buf[1] << 8) | (uint32_t)buf[0];
     return raw;
 }
@@ -51,13 +51,13 @@ uint32_t BMP390_read_pres_int(){
 uint32_t BMP390_read_temp_int(){
     
     uint8_t buf[3];
-    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_TEMP_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, HAL_MAX_DELAY);
+    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_TEMP_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, BMP_I2C_COMM_TOUT);
     uint32_t raw = ((uint32_t)buf[2] << 16) | ((uint32_t)buf[1] << 8) | (uint32_t)buf[0];
     return raw;
 }
 
 
-// apply bosh compensation formula to raw temp readings
+// apply bosch compensation formula to raw temp readings
 static float BMP390_compensate_temperature(uint32_t uncomp_temp, struct BMPCalibStruct *calib) {
     float partial_data1, partial_data2;
     partial_data1 = (float)uncomp_temp - calib->par_t1;
@@ -67,7 +67,7 @@ static float BMP390_compensate_temperature(uint32_t uncomp_temp, struct BMPCalib
 }
 
 
-// apply bosh compensation formula to raw press readings
+// apply bosch compensation formula to raw press readings
 static float BMP390_compensate_pressure(uint32_t uncomp_press, struct BMPCalibStruct *calib) {
     float partial_data1, partial_data2, partial_data3, partial_data4;
     float partial_out1, partial_out2;
@@ -114,7 +114,7 @@ void BMP390_get_calib_params(){
 
     uint8_t buf[21];
     // Read calib parameter registers
-    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_CALIB, I2C_MEMADD_SIZE_8BIT, buf, 21, HAL_MAX_DELAY);
+    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_CALIB, I2C_MEMADD_SIZE_8BIT, buf, 21, BMP_I2C_COMM_TOUT);
 
     // get all NVM_PARs and combine as described in datasheet, taking care to match signed/unsigned datatype
     uint16_t NVM_PAR_T1 = (buf[1] << 8) | buf[0];
