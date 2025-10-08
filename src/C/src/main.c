@@ -110,12 +110,12 @@ int main(void)
     /* USER CODE END WHILE */
     ICM_read_mag(mag);
 
-    int16_t magX = mag[0];
-    int16_t magY = mag[1];
-    int16_t magZ = mag[2];
+    int32_t magX = (int32_t)(mag[0] * 1000);
+    int32_t magY = (int32_t)(mag[1] * 1000);
+    int32_t magZ = (int32_t)(mag[2] * 1000);
 
     char buf[100];
-    int len = snprintf(buf, sizeof(buf), "%d %d %d\r\n", magX, magY, magZ);
+    int len = snprintf(buf, sizeof(buf), "%ld %ld %ld\r\n", magX, magY, magZ);
     CDC_Transmit_FS((uint8_t*)buf, len);
 
     HAL_Delay(20);
