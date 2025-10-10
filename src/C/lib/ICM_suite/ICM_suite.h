@@ -30,6 +30,7 @@
 #define ICM_I2C_SLV0_D0 0x06
 #define ICM_I2C_ODR_CONFIG 0x00
 #define ICM_LP_CONFIG 0x05
+#define ICM_ODR_ALIGN_EN 0x09
 
 #define ICM_GYRO_SCALE_250 0x00
 #define ICM_GYRO_SCALE_500 0x02
@@ -54,6 +55,10 @@
 #define ICM_MAG_CTRL2 0x31
 #define ICM_MAG_CTRL3 0x32
 #define ICM_MAG_WHOAMI 0x01
+#define ICM_MAG_DATA_OUT_START_REG 0x10
+#define ICM_MAG_DATA_READ_REG 0x3B
+
+#define ICM_MAG_CONVERSION_CONSTANT 0.1499f
 
 
 uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale);

@@ -2,11 +2,12 @@
 
 extern SPI_HandleTypeDef hspi1;
 
-static float gyro_scale_factor = 1.0f;  // private to this file
+static float gyro_scale_factor = 1.0f;
 static float accel_scale_factor = 1.0f;
 
 uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
+    // Note: Conversion constants defined in datasheet for conversion to unit earth accelerations g = 9.81 m/s^2
     switch (gyroScale) {
         case ICM_GYRO_SCALE_250:  gyro_scale_factor = 131.0f; break;
         case ICM_GYRO_SCALE_500:  gyro_scale_factor = 65.5f;  break;
@@ -71,8 +72,9 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
 
     // mag setup starts here
+    // Note: for I2C master, it is necessary to OR with 0x80, i.e. MSB of relevant registers
     // Align ODR
-    SPI_write(0x09, 1);
+    SPI_write(ICM_ODR_ALIGN_EN, 1);
     HAL_Delay(5);
 
     // Go to bank 0
@@ -95,7 +97,7 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     SPI_write(ICM_REG_BANK_SEL, ICM_BANK_3);
     HAL_Delay(5);
 
-    // set internal i2c freq to 400kHz
+    // set internal i2c freq to 400kHz (setting 7 in I2C_MST_CTRL register)
     SPI_write(ICM_I2C_MST_CTRL, 0x07);
     HAL_Delay(10);
 
@@ -104,7 +106,7 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     HAL_Delay(5);
 
     // set master to duty cycle mode
-    SPI_write(ICM_LP_CONFIG, (1 << 6)); // i2c master in duty cycle mode
+    SPI_write(ICM_LP_CONFIG, (1 << 6)); // i2c master in duty cycle mode (set 6th bit of register to 1)
     HAL_Delay(10);
 
     // Bank 3
@@ -112,27 +114,27 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     HAL_Delay(5);
 
     // set master ODR to 137 Hz (master will poll 137 times per second)
-    SPI_write(ICM_I2C_ODR_CONFIG, 0x03);
+    SPI_write(ICM_I2C_ODR_CONFIG, 0x03); // 1.1kHz/(1+2^3) is sample rate of polling, hence 0x03
     HAL_Delay(10);
 
     // Reset magnetometer
     SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR);
     SPI_write(ICM_I2C_SLV0_REG, ICM_MAG_CTRL3);
-    SPI_write(ICM_I2C_SLV0_D0, 0x01);
-    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 0x01);
+    SPI_write(ICM_I2C_SLV0_D0, 0x01);   // set the reset bit in the mag control 3 reg
+    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 0x01); // or with 0x80 to execute write, 0x01 symbolizes one byte of transfer
     HAL_Delay(50);
 
     // Power up mag and place in continuous mode 4 (100Hz update rate)
     SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR);
     SPI_write(ICM_I2C_SLV0_REG, ICM_MAG_CTRL2);
     SPI_write(ICM_I2C_SLV0_D0, (1 << 3));
-    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 0x01);
+    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 0x01); // or with 0x80 to execute write, 0x01 symbolizes one byte of transfer
     HAL_Delay(50);
 
     // Initiate I2C transaction between master and mag, it should repeat at 137Hz
-    SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR | 0x80);
-    SPI_write(ICM_I2C_SLV0_REG, 0x10);
-    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 9);
+    SPI_write(ICM_I2C_SLV0_ADDR, ICM_MAG_SLAVE_ADDR | 0x80); // OR slave address with 0x80 to indicate to I2C master transaction is a read
+    SPI_write(ICM_I2C_SLV0_REG, ICM_MAG_DATA_OUT_START_REG); 
+    SPI_write(ICM_I2C_SLV0_CTRL, 0x80 | 9); // or with 0x80 to execute write, 9 addresses to be burst-read (0x10 through 0x18 in AK09916 internal registers)
     HAL_Delay(100);
 
     // Bank 0 to be able to read data
@@ -152,7 +154,7 @@ void ICM_read_mag(float data[3]){
     //       Address 0x17 is unused, but must be read as if it exists when burst reading with SPI.
     //       Care must be taken to ensure 0x17 address does not get incorporated into any valid data!
 
-    const uint8_t startReg =  0x3B | 0x80;
+    const uint8_t startReg =  ICM_MAG_DATA_READ_REG | 0x80;
     uint8_t tx[10];
     uint8_t rx[10];
 
@@ -169,9 +171,9 @@ void ICM_read_mag(float data[3]){
     int16_t rawY = (int16_t)((rx[5] << 8) | rx[4]); //14 13
     int16_t rawZ = (int16_t)((rx[7] << 8) | rx[6]); //16 15
 
-    data[0] = rawX * 0.1499f;
-    data[1] = rawY * 0.1499f;
-    data[2] = rawZ * 0.1499f;
+    data[0] = rawX * ICM_MAG_CONVERSION_CONSTANT;
+    data[1] = rawY * ICM_MAG_CONVERSION_CONSTANT;
+    data[2] = rawZ * ICM_MAG_CONVERSION_CONSTANT;
 
 }
 

@@ -8,6 +8,7 @@ extern I2C_HandleTypeDef hi2c1;
 // BMP390 initialization function
 uint8_t BMP390_initialize(){
 
+    // Note: Values being written to regs according to datasheet, pages 31 - 39
     uint8_t temp = 0;
     // Get chip id
     uint8_t whoami = I2C_read(BMP_SLAVE_ADDR, 0x00);
@@ -57,7 +58,7 @@ uint32_t BMP390_read_temp_int(){
 }
 
 
-// apply bosch compensation formula to raw temp readings
+// apply bosch compensation formula to raw temp readings, page 55 of datasheet
 static float BMP390_compensate_temperature(uint32_t uncomp_temp, struct BMPCalibStruct *calib) {
     float partial_data1, partial_data2;
     partial_data1 = (float)uncomp_temp - calib->par_t1;
@@ -67,7 +68,7 @@ static float BMP390_compensate_temperature(uint32_t uncomp_temp, struct BMPCalib
 }
 
 
-// apply bosch compensation formula to raw press readings
+// apply bosch compensation formula to raw press readings, page 56 of datasheet
 static float BMP390_compensate_pressure(uint32_t uncomp_press, struct BMPCalibStruct *calib) {
     float partial_data1, partial_data2, partial_data3, partial_data4;
     float partial_out1, partial_out2;
@@ -132,7 +133,7 @@ void BMP390_get_calib_params(){
     int8_t NVM_PAR_P10 = (int8_t)buf[19];
     int8_t NVM_PAR_P11 = (int8_t)buf[20];
 
-    // Pack to struct (magic numbers are powers of 2 referenced in the datasheet)
+    // Pack to struct (magic numbers are powers of 2, page 55 of datasheet)
     BMPCalibData.par_t1 = (float)NVM_PAR_T1 / 0.00390625;
     BMPCalibData.par_t2 = (float)NVM_PAR_T2 / 1073741824;
     BMPCalibData.par_t3 = (float)NVM_PAR_T3 / 2.8147498E14;
