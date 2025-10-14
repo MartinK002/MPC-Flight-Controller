@@ -26,8 +26,8 @@ q0 = x(13);
 q1 = x(14);
 q2 = x(15);
 q3 = x(16);
-w_N = x(17);
-w_E = x(18);
+w_n = x(17);
+w_e = x(18);
 
 g = [0; 0; 9.80645]; % grav acceleration vector in NED
 
@@ -49,7 +49,7 @@ v = [v_n; v_e; v_d];
 b_a = [b_ax; b_ay; b_az];
 b_g = [b_gx; b_gy; b_gz];
 q = [q0; q1; q2; q3];
-w = [w_N; w_E; 0];
+w = [w_n; w_e; 0];
 
 %% Matrices
 Omega = @(omx, omy, omz) [0 -omx -omy -omz; omx  0  omz -omy; omy -omz  0  omx; omz  omy -omx  0];
@@ -71,7 +71,7 @@ b_adot = std_dev_badot .* randn(3,1);
 b_gdot = std_dev_bgdot .* randn(3,1);
 
 %% Wind random walk
-w_dot = std_dev_wdot .* randn(2,1);
+w_dot = [std_dev_wdot .* randn(2,1); 0];
 
 %% Packing everything into output vector
 xdot = [p_dot; v_dot; b_adot; b_gdot; q_dot; w_dot];
