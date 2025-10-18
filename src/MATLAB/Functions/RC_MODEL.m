@@ -218,5 +218,3 @@ s_dot = R_stav * omega_b;
 %% Konačni vektor derivacija
 dx = [rdot; v_bdot; omega_bdot; s_dot; d_dot];
 end
-
-% -0.0303 - 0.5235*-2*d2r - 0.9693*dm = 0

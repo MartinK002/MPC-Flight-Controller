@@ -1,7 +1,9 @@
-function out_meas = EKF_measurement_model(x,enum)
+function out_meas = EKF_measurement_model(x_hat,enum)
 %EKF_MEASUREMENT_MODEL Summary of this function goes here
 %   Detailed explanation goes here
 
+% NOTE: q is a quaternion representing a rotation from the body to the NED
+% frame!
 persistent mag
 if(isempty(mag))
     I = 62.5833 * pi/180; % mag inclination
@@ -9,19 +11,19 @@ if(isempty(mag))
     mag = 55e-6 * [cos(I)*cos(D);cos(I)*sin(D);sin(I)]; % mag field vector in NED
 end
 switch enum
-    case GPS
-        p_n = x(1);
-        p_e = x(2);
-        p_d = x(3);
-        v_n = x(4);
-        v_e = x(5);
-        % v_d = x(6); not sure if gps can give this
+    case EKFSensorCall.GPS
+        p_n = x_hat(1);
+        p_e = x_hat(2);
+        p_d = x_hat(3);
+        v_n = x_hat(4);
+        v_e = x_hat(5);
+        % v_d = x_hat(6); not sure if gps can give this
         p_GPS = [p_n; p_e; p_d];
         v_GPS = [v_n; v_e];
         out_meas = [p_GPS; v_GPS];
 
-    case BAROMETER
-        p_d = x(3);
+    case EKFSensorCall.BAROMETER
+        p_d = x_hat(3);
         h = -p_d;
 
         p_0 = 1e5;
@@ -32,16 +34,16 @@ switch enum
         press = p_0 * (1 - const1 * h)^const2;
         out_meas = press;
 
-    case PITOT
-        v_n = x(4);
-        v_e = x(5);
-        v_d = x(6);
-        q0 = x(13);
-        q1 = x(14);
-        q2 = x(15);
-        q3 = x(16);
-        w_n = x(17);
-        w_e = x(18);
+    case EKFSensorCall.PITOT
+        v_n = x_hat(4);
+        v_e = x_hat(5);
+        v_d = x_hat(6);
+        q0 = x_hat(13);
+        q1 = x_hat(14);
+        q2 = x_hat(15);
+        q3 = x_hat(16);
+        w_n = x_hat(17);
+        w_e = x_hat(18);
 
         rho = 1.225;
 
@@ -49,18 +51,20 @@ switch enum
         w = [w_n; w_e; 0];
         q = [q0; q1; q2; q3];
         v_ned = v - w;
-        v_body = quatmultiply(quatmultiply(q', [0; v_ned]'), quatinv(q')); % rotate net velocity into body frame
-        V_air = norm(v_body(2:4));
-        out_meas = 0.5*rho*V_air^2;
+        %v_body = quatmultiply(quatmultiply(quatinv(q)', [0; v_ned]'), q'); % rotate net velocity into body frame
+        v_body = quat_rotate([q(1); -q(2:end), v_ned]); % rotation from NED to body frame
+        v_air = v_body;
+        out_meas = 0.5*rho*(v_air)'*v_air;
 
-    case MAGNETOMETER
-        q0 = x(13);
-        q1 = x(14);
-        q2 = x(15);
-        q3 = x(16);
+    case EKFSensorCall.MAGNETOMETER
+        q0 = x_hat(13);
+        q1 = x_hat(14);
+        q2 = x_hat(15);
+        q3 = x_hat(16);
         q = [q0; q1; q2; q3];
-        m = quatmultiply(quatmultiply(q', [0; mag]'), quatinv(q')); % rotate mag field into body frame
-        out_meas = m(2:4);
+        %mag = quatmultiply(quatmultiply(q', [0; mag]'), quatinv(q')); % rotate mag field into body frame
+        mag = quat_rotate([q(1); -q(2:end), mag]);
+        out_meas = mag;
 end
 
 end
