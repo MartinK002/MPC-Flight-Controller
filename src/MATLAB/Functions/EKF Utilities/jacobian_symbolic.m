@@ -23,7 +23,7 @@ states = [p_n p_e p_d v_n v_e v_d b_ax b_ay b_az b_gx b_gy b_gz q0 q1 q2 q3 w_n 
 p = [p_n; p_e; p_d];
 z_pos = p;
 
-v = [v_n; v_e; v_d];
+v = [v_n; v_e];
 z_vel = v;
 
 z_gps = [z_pos; z_vel];

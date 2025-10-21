@@ -34,18 +34,6 @@ w_e = x(18);
 
 g = [0; 0; 9.80645]; % grav acceleration vector in NED
 
-%% Noise variances
-% std_dev_accel = [0.0690; 0.0666; 0.0669];
-% std_dev_gyro = [0.0245    0.0266    0.0330];
-
-std_dev_badot = [6.9260e-04; 6.6903e-04; 6.7290e-04];
-std_dev_bgdot = [2.6952e-04; 2.9545e-04; 3.5468e-04];
-
-std_dev_wdot = [1; 1]; % placeholder
-%% Random variables
-% noise_a = std_dev_accel .* randn(3,1);
-% noise_g = std_dev_gyro .* randn(3,1);
-
 %% Packing states into vectors as needed
 p = [p_n; p_e; p_d];
 v = [v_n; v_e; v_d];

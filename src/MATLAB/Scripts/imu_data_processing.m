@@ -1,3 +1,5 @@
+clc
+clear all
 % Scale wrt settings
 accFactor = 1/16384*9.81;
 gyrFactor = 1/131*pi/180;
@@ -74,12 +76,12 @@ etaMeans
 
 
 
-% figure(1)
-% plot(1:length(accScaled(:,1)), accScaled - [0 0 9.80645])
-% xlabel('Samples');
-% ylabel('$f_{meas}$ [$m/s^2$]', 'Interpreter', 'latex', 'FontSize', 28)
-% 
-% figure(2)
-% plot(1:length(gyrScaled(:,1)), gyrScaled)
-% xlabel('Samples');
-% ylabel('$\omega_{meas}$ [rad/s]', 'Interpreter', 'latex', 'FontSize', 28)
+figure(1)
+plot(1:length(accScaled(:,1)), accScaled - [0 0 9.80645])
+xlabel('Samples');
+ylabel('$f_{meas}$ [$m/s^2$]', 'Interpreter', 'latex', 'FontSize', 28)
+
+figure(2)
+plot(1:length(gyrScaled(:,1)), gyrScaled)
+xlabel('Samples');
+ylabel('$\omega_{meas}$ [rad/s]', 'Interpreter', 'latex', 'FontSize', 28)

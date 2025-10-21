@@ -102,12 +102,14 @@ t_sim = zeros(Tspan/simstep + 1, 1);    % initializing sim time vector
 t_current = 0;                          % initial time
 X_out = zeros(n, length(t_sim));       % init output state vector for all steps
 U_out = zeros(m, length(t_sim));        % init control state vector for all steps
+Xdot_out = zeros(n, length(t_sim));
 P_goal_out = zeros(3, length(t_sim));   % same thing but for p_goal
 p_goal = zeros(3,1);
 PID_debug = zeros(7, 1);
 PID_debug_out = zeros(7, length(t_sim));
 debugout = zeros(7, 1);
 
+wind = 3*ones(2,1);
 % Going from t0 to Tspan
 for i = 1:length(t_sim)+1
 
@@ -140,15 +142,16 @@ for i = 1:length(t_sim)+1
     end
 
     % Integrating with RK4
-    k1 = RC_MODEL(u, x);
-    k2 = RC_MODEL(u, x + 0.5*dt*k1);
-    k3 = RC_MODEL(u, x + 0.5*dt*k2);
-    k4 = RC_MODEL(u, x + dt*k3);
+    k1 = RC_MODEL(u, x, wind);
+    k2 = RC_MODEL(u, x + 0.5*dt*k1, wind);
+    k3 = RC_MODEL(u, x + 0.5*dt*k2, wind);
+    k4 = RC_MODEL(u, x + dt*k3, wind);
     x = x + (dt/6)*(k1 + 2*k2 + 2*k3 + k4);
     x_sampled = x;  % recording sample in case its time to do generate control
 
     X_out(:,i) = x; % storing states for plotting
     U_out(:,i) = u; % storing outputs for plotting
+    Xdot_out(:, i) = k1; % storing xdot
     P_goal_out(:, i) = p_goal;  % storing p_goal for plotting
     PID_debug_out(:, i) = debugout;
 

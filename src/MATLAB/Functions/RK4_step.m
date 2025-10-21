@@ -2,6 +2,8 @@ function x = RK4_step(f, x_prev, u)
 %RK4_STEP Summary of this function goes here
 %   Detailed explanation goes here
 
+% TODO: fix so that we can simulate stochastic effects
+
 global EKF_dt
 dt = EKF_dt;
 

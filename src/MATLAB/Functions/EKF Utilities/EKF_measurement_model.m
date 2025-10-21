@@ -17,9 +17,9 @@ switch enum
         p_d = x_hat(3);
         v_n = x_hat(4);
         v_e = x_hat(5);
-        % v_d = x_hat(6); not sure if gps can give this
+        v_d = x_hat(6);
         p_GPS = [p_n; p_e; p_d];
-        v_GPS = [v_n; v_e];
+        v_GPS = [v_n; v_e; v_d];
         out_meas = [p_GPS; v_GPS];
 
     case EKFSensorCall.BAROMETER
@@ -50,9 +50,9 @@ switch enum
         v = [v_n; v_e; v_d];
         w = [w_n; w_e; 0];
         q = [q0; q1; q2; q3];
-        v_ned = v - w;
+        v_net = v - w;
         %v_body = quatmultiply(quatmultiply(quatinv(q)', [0; v_ned]'), q'); % rotate net velocity into body frame
-        v_body = quat_rotate([q(1); -q(2:end), v_ned]); % rotation from NED to body frame
+        v_body = quat_rotate([q(1); -q(2:end)], v_net); % rotation from NED to body frame
         v_air = v_body;
         out_meas = 0.5*rho*(v_air)'*v_air;
 

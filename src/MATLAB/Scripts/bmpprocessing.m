@@ -14,6 +14,8 @@ hmean = mean(h(13000:end));
 noise = h(13000:end) - hmean;
 var(noise) % 0.0813 m^2, 0.2851 m stddev, a bit unconfident in these figs because of drift in temp
 
+var(pressure(13000:end) - mean(pressure(13000:end)))
+
 figure(1)
 plot(13000:length(h), h(13000:end));
 xlabel('N samples');
