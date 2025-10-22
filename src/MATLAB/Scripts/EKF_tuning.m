@@ -41,6 +41,8 @@ T_baro = 1/f_baro;
 T_pitot = 1/f_pitot;
 T_mag = 1/f_mag;
 
+EKF_dt = 1/500;
+
 
 %% Generating vector of measurements for each sensor
 for idx = 1:length(t_sim)+1
@@ -58,6 +60,7 @@ for idx = 1:length(t_sim)+1
         measurement = z_GPS;
         [x_hatNew, P_new] = EKF_innovate(x_hat(:,idx), measurement, P_prev, sensorEnumerator);
         P_prev = P_new;
+        x_hat(:, idx) = x_hatNew;
 
 
     elseif (sample_time_baro >= T_baro)
@@ -68,6 +71,7 @@ for idx = 1:length(t_sim)+1
         measurement = z_baro;
         [x_hatNew, P_new] = EKF_innovate(x_hat(:,idx), measurement, P_prev, sensorEnumerator);
         P_prev = P_new;
+        x_hat(:, idx) = x_hatNew;
 
 
     elseif (sample_time_pitot >= T_pitot)
@@ -78,6 +82,7 @@ for idx = 1:length(t_sim)+1
         measurement = z_pitot;
         [x_hatNew, P_new] = EKF_innovate(x_hat(:,idx), measurement, P_prev, sensorEnumerator);
         P_prev = P_new;
+        x_hat(:, idx) = x_hatNew;
 
 
     elseif (sample_time_mag >= T_mag)
@@ -88,9 +93,10 @@ for idx = 1:length(t_sim)+1
         measurement = z_mag;
         [x_hatNew, P_new] = EKF_innovate(x_hat(:,idx), measurement, P_prev, sensorEnumerator);
         P_prev = P_new;
+        x_hat(:, idx) = x_hatNew;
 
     end
 
-    [x_hatNew, P_new] = EKF_propagate(x_hat(:, idx), IMUMeasurements, P_prev, Q);
+    [x_hatNew, P_new] = EKF_propagate(x_hat(:, idx), IMUMeasurements, P_prev, Q, EKF_dt);
 
 end

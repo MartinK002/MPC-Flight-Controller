@@ -1,11 +1,5 @@
-function x = RK4_step(f, x_prev, u)
-%RK4_STEP Summary of this function goes here
-%   Detailed explanation goes here
-
-% TODO: fix so that we can simulate stochastic effects
-
-global EKF_dt
-dt = EKF_dt;
+function x = RK4_step(f, x_prev, u, dt)
+%RK4_STEP(f, x_prev, u) simulates one time step of the dynamic model f
 
 k1 = f(x_prev, u);
 k2 = f(x_prev + 0.5*dt*k1, u);

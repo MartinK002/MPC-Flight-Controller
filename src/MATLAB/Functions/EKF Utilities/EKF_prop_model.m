@@ -1,6 +1,8 @@
 function xdot = EKF_prop_model(x, IMUMeasurements)
-%EKF_PROP_MODEL Summary of this function goes here
-%   Detailed explanation goes here
+%EKF_PROP_MODEL(x, IMUMeasurements) is the dynamic model for EKF
+%propagation
+%   This function returns the state derivatives of the full position,
+%   velocity, orientation, bias and wind estimation EKF
 
 % EKF Variables: * p_n,p_e,p_d - NED position
 %                * v_n, v_e, v_d - NED velocity vector
