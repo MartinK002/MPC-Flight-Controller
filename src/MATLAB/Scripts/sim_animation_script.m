@@ -69,6 +69,9 @@ for k=1:animstep:length(Tsim)-1
     R_NED2b = Rot_phi*Rot_theta*Rot_psi;  % rotacija iz NED u body
     R_b2NED = R_NED2b';
 
+    R_NED2b = rotmat_NED_2_body(phi(k), theta(k), psi(k));
+    R_b2NED = R_NED2b';
+
     bx = T_NED2NWU * (R_b2NED * [L; 0; 0]);
     by = T_NED2NWU * (R_b2NED * [0; L; 0]);
     bz = T_NED2NWU * (R_b2NED * [0; 0; L]);

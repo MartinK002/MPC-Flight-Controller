@@ -18,7 +18,9 @@ stddev_mag = sqrt([0.5304; 0.5798; 0.5275]) * 10^-6; % stddevs scaled to T from 
 noise_mag = stddev_mag .* randn(3,1);
 
 % Rotation matrix from NED to body
-R_NED2b = eul2rotm([phi,theta,psi], 'ZYX');
+R_NED2b = rotmat_NED_2_body(phi, theta, psi);
+
+% Packing to output
 mag_out = R_NED2b * mag + noise_mag;
 
 end

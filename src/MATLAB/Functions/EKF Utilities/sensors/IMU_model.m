@@ -7,15 +7,15 @@ function [f, omega_out] = IMU_model(x, xdot, b_a, b_g)
 g = [0; 0; 9.81];
 
 % Unpacking states and derivatives
-omega = x(7:9);
-v = x(4:6);
+omega = x(7:9);     % body rates
+v = x(4:6);         % body velocities
 phi = x(10);
 theta = x(11);
 psi = x(12);
 vdot = xdot(4:6);
 
 % Rotating grav to body frame
-R_NED2b = eul2rotm([psi, theta, phi], 'ZYX');
+R_NED2b = rotmat_NED_2_body(phi, theta, psi);
 g_b = R_NED2b * g;
 
 % Generating noise

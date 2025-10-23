@@ -109,7 +109,7 @@ PID_debug = zeros(7, 1);
 PID_debug_out = zeros(7, length(t_sim));
 debugout = zeros(7, 1);
 
-wind = 3*ones(2,1);
+wind = 0*ones(2,1);
 % Going from t0 to Tspan
 for i = 1:length(t_sim)+1
 

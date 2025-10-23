@@ -22,7 +22,7 @@ wind = X(23:24, 1:i); % vjetar
 
 
 %% Building EKF state vector
-R_NED2b = eul2rotm(psi(1), theta(1), phi(1), 'ZYX');
+R_NED2b = rotmat_NED_2_body(phi, theta, psi);
 R_b2NED = R_NED2b';
 p0 = [x_pos(1); y_pos(1); z_pos(1)];
 v0 = R_b2NED * [u(1); v(1); w(1)];

@@ -54,7 +54,7 @@ switch enum
         %v_body = quatmultiply(quatmultiply(quatinv(q)', [0; v_ned]'), q'); % rotate net velocity into body frame
         v_body = quat_rotate([q(1); -q(2:end)], v_net); % rotation from NED to body frame
         v_air = v_body;
-        out_meas = 0.5*rho*(v_air)'*v_air;
+        out_meas = 0.5*rho*(v_air'*v_air);
 
     case EKFSensorCall.MAGNETOMETER
         q0 = x_hat(13);
