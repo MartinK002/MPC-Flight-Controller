@@ -193,6 +193,8 @@ g_NED = [0; 0; g];
 g_b = R_NED2b * g_NED;  % rotacija g iz NED u osi aviona
 
 R = F_A + F_T;          % rezultantna sila (zbroj aero i sile propelera)
+global R_spec
+R_spec = 1/m * R;
 
 L = Q * S_ref * C_l * b;
 M = Q * S_ref * C_m * c_Aw;

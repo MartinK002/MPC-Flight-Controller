@@ -34,7 +34,7 @@ q3 = x(16);
 w_n = x(17);
 w_e = x(18);
 
-g = [0; 0; 9.80645]; % grav acceleration vector in NED
+g = [0; 0; 9.81]; % grav acceleration vector in NED
 
 %% Packing states into vectors as needed
 p = [p_n; p_e; p_d];
@@ -51,13 +51,13 @@ Omega = @(omx, omy, omz) [0 -omx -omy -omz; omx  0  omz -omy; omy -omz  0  omx; 
 p_dot = v;
 
 %% Translation equations
-f_corr = (f - b_a);
+f_corr = f;% - b_a;
 %v_rot_quat = quatmultiply(quatmultiply(q', [0; f_corr]'), quatinv(q'));
 v_rot_quat = quat_rotate(q, f_corr);
 v_dot = v_rot_quat + g;
 
 %% Rotation equations
-omega_corr = omega - b_g;
+omega_corr = omega;% - b_g;
 q_dot = 0.5 * Omega(omega_corr(1), omega_corr(2), omega_corr(3)) * q;
 
 %% Accelerometer and gyroscope random walk

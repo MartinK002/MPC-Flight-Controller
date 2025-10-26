@@ -1,4 +1,4 @@
-function baro_out = bmp390_model(x)
+function baro_out = bmp390_model(x, Ts)
 %BMP390_MODEL(x) models the BMP390 altitude pressure sensor
 
 %% Unpacking states
@@ -6,8 +6,8 @@ p_d = x(3);
 h = -p_d; % converting NED z position to altitude above reference
 
 %% Noise
-stddev_baro = 3.3814;
-noise_baro = stddev_baro * randn();
+stddev_baro = sqrt(571.6784);
+noise_baro = sqrt(Ts)*stddev_baro * randn();
 
 %% Constatns
 p_0 = 1e5;

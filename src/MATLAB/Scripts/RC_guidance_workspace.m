@@ -106,10 +106,11 @@ Xdot_out = zeros(n, length(t_sim));
 P_goal_out = zeros(3, length(t_sim));   % same thing but for p_goal
 p_goal = zeros(3,1);
 PID_debug = zeros(7, 1);
-PID_debug_out = zeros(7, length(t_sim));
+% PID_debug_out = zeros(7, length(t_sim));
 debugout = zeros(7, 1);
 
 wind = 0*ones(2,1);
+
 % Going from t0 to Tspan
 for i = 1:length(t_sim)+1
 
@@ -153,7 +154,8 @@ for i = 1:length(t_sim)+1
     U_out(:,i) = u; % storing outputs for plotting
     Xdot_out(:, i) = k1; % storing xdot
     P_goal_out(:, i) = p_goal;  % storing p_goal for plotting
-    PID_debug_out(:, i) = debugout;
+    %PID_debug_out(:, i) = debugout;
+
 
     t_current = t_current + simstep;    % updating current sim time
     fprintf("Current sim time: %f \n", t_current);  % displaying sim time
@@ -163,4 +165,5 @@ for i = 1:length(t_sim)+1
     end
 end
 
-run('sim_animation_script.m');
+%run('sim_animation_script.m');
+

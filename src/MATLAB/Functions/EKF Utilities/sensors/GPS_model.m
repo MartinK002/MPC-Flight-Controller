@@ -1,4 +1,4 @@
-function gps_out = GPS_model(x)
+function gps_out = GPS_model(x, Ts)
 %GPS_MODEL(x) simulates the ublox NEO M9N GPS sensor
 
 %% Unpacking states
@@ -12,8 +12,8 @@ psi = x(12);
 stddev_gps_pos = 2 / 0.6745;    % from 50% CEP = 2 [m]
 stddev_gps_vel = 0.05 / 2;      % from 'velocity accuracy', assuming 95% reliability interval or 2 sigma
 
-noise_pos = stddev_gps_pos * randn(3,1);
-noise_vel = stddev_gps_vel * randn(3,1);
+noise_pos = sqrt(Ts)*stddev_gps_pos * randn(3,1);
+noise_vel = sqrt(Ts)*stddev_gps_vel * randn(3,1);
 
 %% Simulating measurement
 R_NED2b = rotmat_NED_2_body(phi, theta, psi);

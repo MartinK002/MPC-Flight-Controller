@@ -1,4 +1,4 @@
-function mag_out = mag_model(x)
+function mag_out = mag_model(x, Ts)
 %MAG_MODEL(x), returns magnetic field vector
 %   Calculates magnetometer reading based on states and empirically
 %   characterized noise
@@ -14,8 +14,8 @@ theta = x(11);
 psi = x(12);
 
 % Noise
-stddev_mag = sqrt([0.5304; 0.5798; 0.5275]) * 10^-6; % stddevs scaled to T from uT
-noise_mag = stddev_mag .* randn(3,1);
+stddev_mag = sqrt([26.5180; 28.9879; 26.3760]) * 10^-6; % stddevs scaled to T from uT, continuous
+noise_mag = sqrt(Ts)*stddev_mag .* randn(3,1); % scaled by sample time
 
 % Rotation matrix from NED to body
 R_NED2b = rotmat_NED_2_body(phi, theta, psi);

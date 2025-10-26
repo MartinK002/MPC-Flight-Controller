@@ -1,4 +1,4 @@
-function out_meas = EKF_measurement_model(x_hat,enum)
+function out_meas = EKF_measurement_model(x_hat,sensorEnumerator)
 %EKF_MEASUREMENT_MODEL Summary of this function goes here
 %   Detailed explanation goes here
 
@@ -10,7 +10,7 @@ if(isempty(mag))
     D = 4.9167 * pi/180; % mag declination
     mag = 55e-6 * [cos(I)*cos(D);cos(I)*sin(D);sin(I)]; % mag field vector in NED
 end
-switch enum
+switch sensorEnumerator
     case EKFSensorCall.GPS
         p_n = x_hat(1);
         p_e = x_hat(2);
@@ -63,7 +63,7 @@ switch enum
         q3 = x_hat(16);
         q = [q0; q1; q2; q3];
         %mag = quatmultiply(quatmultiply(q', [0; mag]'), quatinv(q')); % rotate mag field into body frame
-        mag = quat_rotate([q(1); -q(2:end), mag]);
+        mag = quat_rotate([q(1); -q(2:end)], mag);
         out_meas = mag;
 end
 

@@ -1,4 +1,4 @@
-function [f, omega_out] = IMU_model(x, xdot, b_a, b_g)
+function [f, omega_out] = IMU_model(x, xdot, b_a, b_g, Ts)
 %IMU_MODEL(x, xdot, b_a, b_g), returns accel and gyro reading
 %   Calculates simulated ICM20948 accel and gyro reading based on empirical
 %   experiments
@@ -19,11 +19,11 @@ R_NED2b = rotmat_NED_2_body(phi, theta, psi);
 g_b = R_NED2b * g;
 
 % Generating noise
-stddev_accel = sqrt([0.0048; 0.0044; 0.0045]);  % sqrt( variances of sensor readings )  
-noise_accel = stddev_accel .* randn(3,1);
+stddev_accel = sqrt(Ts)*sqrt([0.0048; 0.0044; 0.0045]);
+noise_accel = stddev_accel .* randn(3,1); % noise scaled by sample time interval
 
-stddev_gyro = sqrt([0.0006; 0.0007; 0.0011]);
-noise_gyro = stddev_gyro .* randn(3,1);
+stddev_gyro = sqrt(Ts)*sqrt([0.0006; 0.0007; 0.0011]);
+noise_gyro = stddev_gyro .* randn(3,1);   % noise scaled by sample time interval
 
 % Calculating IMU reading
 omega_out = omega + b_g + noise_gyro;
