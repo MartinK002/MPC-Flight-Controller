@@ -1,13 +1,27 @@
 magData = readmatrix('../../../signals/AK09916 log.txt');
 magData = magData./1000;
 Ts = 20e-3;
+
+for i = 1:size(magData, 1)
+    magData(i, :) = magData(i, :)/ norm(magData(i, :));
+end
+
+meanVect = mean(magData)';
+sum = 0;
+for i = 1:size(magData, 1)
+    sum = sum + ( (magData(i, :)' - meanVect)*(magData(i, :)' - meanVect)' );
+end
+
+R = 1 / (i - 1) * sum / Ts
+
 magXmean = mean(magData(:,1));
 magYmean = mean(magData(:,2));
 magZmean = mean(magData(:,3));
 
-magXvar = var(magData(:,1) - magXmean)/ Ts %0.5304 uT^2
-magYvar = var(magData(:,2) - magYmean)/ Ts %0.5798
-magZvar = var(magData(:,3) - magZmean)/ Ts %0.5275
+magXvar = var(magData(:,1) - magXmean)/ Ts 
+magYvar = var(magData(:,2) - magYmean)/ Ts 
+magZvar = var(magData(:,3) - magZmean)/ Ts 
+
 
 figure(1)
 subplot(131);

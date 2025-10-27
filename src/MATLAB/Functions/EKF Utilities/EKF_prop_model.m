@@ -51,13 +51,13 @@ Omega = @(omx, omy, omz) [0 -omx -omy -omz; omx  0  omz -omy; omy -omz  0  omx; 
 p_dot = v;
 
 %% Translation equations
-f_corr = f;% - b_a;
+f_corr = f - b_a;
 %v_rot_quat = quatmultiply(quatmultiply(q', [0; f_corr]'), quatinv(q'));
 v_rot_quat = quat_rotate(q, f_corr);
 v_dot = v_rot_quat + g;
 
 %% Rotation equations
-omega_corr = omega;% - b_g;
+omega_corr = omega - b_g;
 q_dot = 0.5 * Omega(omega_corr(1), omega_corr(2), omega_corr(3)) * q;
 
 %% Accelerometer and gyroscope random walk

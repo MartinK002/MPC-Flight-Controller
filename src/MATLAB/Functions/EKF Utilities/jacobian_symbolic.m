@@ -59,6 +59,7 @@ h_pitotJacobian = matlabFunction(h_pitot, 'File', 'h_pitotJacobian', 'Vars', {st
 I = 62.5833 * pi/180; % mag inclination
 D = 4.9167 * pi/180; % mag declination
 mag = 55e-6 * [cos(I)*cos(D);cos(I)*sin(D);sin(I)];
+mag = mag/norm(mag);
 z_mag = quat_rotate([q(1); -q(2:end)], mag); % inverse quaternion to rotate from NED to body
 
 h_mag = jacobian(z_mag, states)

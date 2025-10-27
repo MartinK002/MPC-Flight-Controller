@@ -17,8 +17,8 @@ phi = X_out(10,1:i);   % roll
 theta = X_out(11,1:i); % pitch
 psi = wrapToPi(X_out(12,1:i));   % yaw (heading)
 v_N = Xdot_out(1, 1:i);
-v_E = Xdot_out(1, 1:i);
-v_D = Xdot_out(1, 1:i);
+v_E = Xdot_out(2, 1:i);
+v_D = Xdot_out(3, 1:i);
 
 lenSim = i;
 %% Building EKF state vector
@@ -36,9 +36,9 @@ x_hat0 = [p0; v0; b_a0; b_g0;  quat0; wind(:, 1)];
 
 %% Sampling frequencies of sensors
 f_GPS = 1;
-f_baro = 20;
+f_baro = 50;
 f_pitot = 20;
-f_mag = 10;
+f_mag = 100;
 
 T_GPS = 1/f_GPS;
 T_baro = 1/f_baro;
@@ -49,22 +49,25 @@ EKF_dt = 1/500;
 t_ekf = t_sim(1):EKF_dt:t_sim(length(x_pos));
 
 %% Setting up EKF matrices
-varVec_pos = [0.11^2; 0.11^2; 0.1^2];
-varVec_vel = [0.5^2; 0.5^2; 0.5^2];
-varVec_ba = [4.797e-07; 4.476e-07; 4.528e-07];
-varVec_bg = [7.264e-08; 8.729e-08; 1.258e-07];
-varVec_quat = [1e-3^2; 1e-3^2; 1e-3^2; 1e-3^2];
+varVec_pos = 1e-2*[0.11^2; 0.11^2; 0.1^2];
+varVec_vel = 1e-1*[0.5^2; 0.5^2; 0.5^2];
+varVec_ba = 10*[4.797e-07; 4.476e-07; 4.528e-07];
+varVec_bg = 10*[7.264e-08; 8.729e-08; 1.258e-07];
+varVec_quat = [1e-7; 1e-4; 1e-4; 1e-4];
 varVec_wind = [0^2; 0^2];   % no wind in sim for now
 
 
 Q = EKF_dt * diag([varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind]);
 
 R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
-R_baro = T_baro*diag([23.9098^2]);
+R_baro = T_baro*diag([(23.9098)^2]);
 R_pitot = T_pitot*diag([8.6184^2]);
-R_mag = T_mag*diag([0.2652;0.2899; 0.2638]*1e-10);
+% R_mag = T_mag*diag((sqrt([26.5180; 28.9879; 26.3760]) * 10^-6).^2);
+R_mag = 0.5*T_mag * [0.0073 0.0025 0.0016;
+                    0.0025 0.0054 -0.0039;
+                    0.0016 -0.0039 0.0046];
 
-P_prev = eye(18);
+P_prev = 0*eye(18);
 
 %% Preallocating
 sample_time_GPS = 0;
@@ -108,19 +111,19 @@ for idx = 1:size(X_out, 2)
         P_prev = P_new;
         x_hat(:, EKF_idx) = x_hatNew;
     end
-    % 
-    % 
-    % elseif (sample_time_pitot >= T_pitot)
-    %     sensorEnumerator = EKFSensorCall.PITOT;
-    %     z_pitot = pitot_model(X_out(:, idx), wind(:, idx), T_pitot);
-    %     R = R_pitot;
-    %     sample_time_pitot = 0;
-    %     measurement = z_pitot;
-    %     [x_hatNew, P_new] = EKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
-    %     P_prev = P_new;
-    %     x_hat(:, EKF_idx) = x_hatNew;
-    % 
-    % 
+
+
+    if (sample_time_pitot >= T_pitot)
+        sensorEnumerator = EKFSensorCall.PITOT;
+        z_pitot = pitot_model(X_out(:, idx), wind(:, idx), T_pitot);
+        R = R_pitot;
+        sample_time_pitot = 0;
+        measurement = z_pitot;
+        [x_hatNew, P_new] = EKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
+        P_prev = P_new;
+        x_hat(:, EKF_idx) = x_hatNew;
+    end
+
     if (sample_time_mag >= T_mag)
         sensorEnumerator = EKFSensorCall.MAGNETOMETER;
         z_mag = mag_model(X_out(:, idx), T_mag);
@@ -135,9 +138,7 @@ for idx = 1:size(X_out, 2)
 
     % Propagate EKF
     if(sample_time_IMU >= EKF_dt)
-        if(EKF_idx == 3)
 
-        end
         [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), EKF_dt);
         IMUMeasurements = [f;omega_meas];
         [x_hatNew, P_new] = EKF_propagate(x_hat(:, EKF_idx), IMUMeasurements, P_prev, Q, EKF_dt);
@@ -149,12 +150,7 @@ for idx = 1:size(X_out, 2)
         if(trace_P(EKF_idx)>12e24)
             P_max = P_prev;
         end
-        
 
-        if EKF_idx <= size(x_hat,2)
-            x_hat(:, EKF_idx) = x_hatNew;
-        end
-        
 
     end
 
@@ -191,7 +187,7 @@ end
 
 %% Plotting position
 figure(1)
-subplot(131)
+subplot(231)
 plot(t_ekf, p_est(1, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), x_pos, '--k');
 legend('p_N estimated', 'p_N true')
@@ -199,7 +195,7 @@ xlabel('t [s]')
 ylabel('p_N [m]')
 grid on
 
-subplot(132)
+subplot(232)
 plot(t_ekf, p_est(2, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), y_pos, '--k');
 legend('p_E estimated', 'p_E true')
@@ -207,12 +203,37 @@ xlabel('t [s]')
 ylabel('p_E [m]')
 grid on
 
-subplot(133)
+subplot(233)
 plot(t_ekf, p_est(3, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), z_pos, '--k');
 legend('p_D estimated', 'p_D true')
 xlabel('t [s]')
 ylabel('p_D [m]')
+grid on
+
+% Velocity
+subplot(234)
+plot(t_ekf, v_est(1, :), 'r'); hold on
+plot(t_sim(1:length(x_pos)), v_N, '--k');
+legend('v_N estimated', 'v_N true')
+xlabel('t [s]')
+ylabel('v_N [m/s]')
+grid on
+
+subplot(235)
+plot(t_ekf, v_est(2, :), 'r'); hold on
+plot(t_sim(1:length(x_pos)), v_E, '--k');
+legend('v_E estimated', 'v_E true')
+xlabel('t [s]')
+ylabel('v_E [m]')
+grid on
+
+subplot(236)
+plot(t_ekf, v_est(3, :), 'r'); hold on
+plot(t_sim(1:length(x_pos)), v_D, '--k');
+legend('v_D estimated', 'v_D true')
+xlabel('t [s]')
+ylabel('v_D [m]')
 grid on
 
 %% Plotting orientation
@@ -303,8 +324,9 @@ grid on
 % phi = deg2rad(12);
 % theta = deg2rad(-5);
 % psi = deg2rad(82);
-% 
+%
 % R_NED2b = rotmat_NED_2_body(phi, theta, psi);
 % q = rotm2quat(R_NED2b')'
-% 
+%
 % rad2deg(quat2eul(q'))
+

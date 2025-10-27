@@ -9,7 +9,10 @@ if(isempty(mag))
     I = 62.5833 * pi/180; % mag inclination
     D = 4.9167 * pi/180; % mag declination
     mag = 55e-6 * [cos(I)*cos(D);cos(I)*sin(D);sin(I)]; % mag field vector in NED
+    mag = mag / norm(mag);
 end
+
+
 switch sensorEnumerator
     case EKFSensorCall.GPS
         p_n = x_hat(1);
@@ -63,8 +66,8 @@ switch sensorEnumerator
         q3 = x_hat(16);
         q = [q0; q1; q2; q3];
         %mag = quatmultiply(quatmultiply(q', [0; mag]'), quatinv(q')); % rotate mag field into body frame
-        mag = quat_rotate([q(1); -q(2:end)], mag);
-        out_meas = mag;
+        out_meas= quat_rotate([q(1); -q(2:end)], mag);
+        %out_meas = mag;
 end
 
 end
