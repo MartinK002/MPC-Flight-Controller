@@ -49,11 +49,11 @@ EKF_dt = 1/500;
 t_ekf = t_sim(1):EKF_dt:t_sim(length(x_pos));
 
 %% Setting up EKF matrices
-varVec_pos = 1e-2*[0.11^2; 0.11^2; 0.1^2];
-varVec_vel = 1e-1*[0.5^2; 0.5^2; 0.5^2];
+varVec_pos = 1e-2*[0.11^2; 0.11^2; 1/20*0.11^2];
+varVec_vel = 1e-1*[0.5^2; 0.5^2; 1/20*0.5^2];
 varVec_ba = 10*[4.797e-07; 4.476e-07; 4.528e-07];
-varVec_bg = 10*[7.264e-08; 8.729e-08; 1.258e-07];
-varVec_quat = [1e-7; 1e-4; 1e-4; 1e-4];
+varVec_bg = 50*[7.264e-08; 8.729e-08; 1.258e-07];
+varVec_quat = [1e-5; 1e-4; 1e-4; 1e-4];
 varVec_wind = [0^2; 0^2];   % no wind in sim for now
 
 
@@ -63,11 +63,11 @@ R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
 R_baro = T_baro*diag([(23.9098)^2]);
 R_pitot = T_pitot*diag([8.6184^2]);
 % R_mag = T_mag*diag((sqrt([26.5180; 28.9879; 26.3760]) * 10^-6).^2);
-R_mag = 0.5*T_mag * [0.0073 0.0025 0.0016;
+R_mag = 0.25*T_mag * [0.0073 0.0025 0.0016;
                     0.0025 0.0054 -0.0039;
                     0.0016 -0.0039 0.0046];
 
-P_prev = 0*eye(18);
+P_prev = 1*eye(18);
 
 %% Preallocating
 sample_time_GPS = 0;
@@ -86,8 +86,10 @@ b_a = [b_a0, zeros(3, length(t_sim))];
 b_g = [b_g0, zeros(3, length(t_sim))];
 
 %% Simulating EKF on simulation state vector dataset
-for idx = 1:size(X_out, 2)
-
+for idx = 1:lenSim
+if idx == 37050
+temp = 1;
+end
 
     % Measure and innovate based on sensor readings
     if(sample_time_GPS >= T_GPS)
