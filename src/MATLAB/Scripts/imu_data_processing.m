@@ -27,7 +27,7 @@ gyv = var(gyrScaled(:,2));
 gzv = var(gyrScaled(:,3));
 
 meanVect = [axm aym azm gxm gym gzm]
-varVect = [axv ayv azv gxv gyv gzv]
+varVect = [axv ayv azv gxv gyv gzv] / 20e-3
 
 axd = diff(accScaled(:,1));
 ayd = diff(accScaled(:,2));

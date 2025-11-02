@@ -64,8 +64,8 @@ R_baro = T_baro*diag([(23.9098)^2]);
 R_pitot = T_pitot*diag([8.6184^2]);
 % R_mag = T_mag*diag((sqrt([26.5180; 28.9879; 26.3760]) * 10^-6).^2);
 R_mag = 0.25*T_mag * [0.0073 0.0025 0.0016;
-                    0.0025 0.0054 -0.0039;
-                    0.0016 -0.0039 0.0046];
+    0.0025 0.0054 -0.0039;
+    0.0016 -0.0039 0.0046];
 
 P_prev = 1*eye(18);
 
@@ -85,11 +85,19 @@ EKF_idx = 1;
 b_a = [b_a0, zeros(3, length(t_sim))];
 b_g = [b_g0, zeros(3, length(t_sim))];
 
+%% Mahoney and Madgwick stuff
+sample_time_MahMadg = 0;
+T_mahMadg = 1/1000;
+mahIdx = 1;
+
+q_mahprev = quat0;
+b_gmahprev = b_g0;
+q_mah_out = zeros(4,1);
+b_gmah_out = zeros(3,1);
+
 %% Simulating EKF on simulation state vector dataset
 for idx = 1:lenSim
-if idx == 37050
-temp = 1;
-end
+
 
     % Measure and innovate based on sensor readings
     if(sample_time_GPS >= T_GPS)
@@ -138,10 +146,25 @@ end
 
     end
 
+    if (sample_time_MahMadg >= T_mahMadg)
+        % Mahoney test
+        sample_time_MahMadg = 0;
+        z_mag = mag_model(X_out(:, idx), T_mahMadg);
+        [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), T_mahMadg);
+        [q_mah, b_gmah] = mahony_filter(f, omega_meas, z_mag, q_mahprev, b_gmahprev, T_mahMadg);
+        q_mah_out(:,mahIdx) = q_mah;
+        b_gmah_out(:,mahIdx) = b_gmah;
+        t_mah(mahIdx) = t_ekf(EKF_idx);
+        q_mahprev = q_mah;
+        b_gmahprev = b_gmah;
+        mahIdx = mahIdx + 1;
+    end
+
     % Propagate EKF
     if(sample_time_IMU >= EKF_dt)
 
         [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), EKF_dt);
+        f_plot(:, EKF_idx) = omega_meas;
         IMUMeasurements = [f;omega_meas];
         [x_hatNew, P_new] = EKF_propagate(x_hat(:, EKF_idx), IMUMeasurements, P_prev, Q, EKF_dt);
         P_prev = P_new;
@@ -167,9 +190,44 @@ end
     sample_time_pitot = sample_time_pitot + simstep;
     sample_time_mag = sample_time_mag + simstep;
     sample_time_IMU = sample_time_IMU + simstep;
+    sample_time_MahMadg = sample_time_MahMadg + simstep;
 
 end
 clear RC_guidance_workspace
+
+for idx = 1:size(q_mah_out, 2)
+    out = quat2eul(q_mah_out(:,idx)');
+    psi_mah(idx) = out(1);
+    theta_mah(idx) = out(2);
+    phi_mah(idx) = out(3);
+end
+
+%% Orientation estimation
+figure(5)
+subplot(131)
+plot(t_mah, phi_mah, 'r'); hold on
+plot(t_sim(1:length(x_pos)), phi, '--k');
+legend('phi Mahoney', 'phi true')
+xlabel('t [s]')
+ylabel('phi [rad]')
+grid on
+
+subplot(132)
+plot(t_mah, theta_mah, 'r'); hold on
+plot(t_sim(1:length(x_pos)), theta, '--k');
+legend('theta Mahoney', 'theta true')
+xlabel('t [s]')
+ylabel('theta [rad]')
+grid on
+
+subplot(133)
+plot(t_mah, psi_mah, 'r'); hold on
+plot(t_sim(1:length(x_pos)), psi, '--k');
+legend('psi Mahoney', 'psi true')
+xlabel('t [s]')
+ylabel('psi [rad]')
+grid on
+
 %% Unpacking
 p_est = [x_hat(1:3, 1:length(t_ekf))];
 v_est = [x_hat(4:6, 1:length(t_ekf))];
@@ -184,8 +242,6 @@ for idx = 1:size(q_est, 2)
     theta_est(idx) = out(2);
     phi_est(idx) = out(3);
 end
-
-
 
 %% Plotting position
 figure(1)
