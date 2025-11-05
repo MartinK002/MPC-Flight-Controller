@@ -146,19 +146,19 @@ for idx = 1:lenSim
 
     end
 
-    if (sample_time_MahMadg >= T_mahMadg)
-        % Mahoney test
-        sample_time_MahMadg = 0;
-        z_mag = mag_model(X_out(:, idx), T_mahMadg);
-        [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), T_mahMadg);
-        [q_mah, b_gmah] = mahony_filter(f, omega_meas, z_mag, q_mahprev, b_gmahprev, T_mahMadg);
-        q_mah_out(:,mahIdx) = q_mah;
-        b_gmah_out(:,mahIdx) = b_gmah;
-        t_mah(mahIdx) = t_ekf(EKF_idx);
-        q_mahprev = q_mah;
-        b_gmahprev = b_gmah;
-        mahIdx = mahIdx + 1;
-    end
+    % if (sample_time_MahMadg >= T_mahMadg)
+    %     % Mahoney test
+    %     sample_time_MahMadg = 0;
+    %     z_mag = mag_model(X_out(:, idx), T_mahMadg);
+    %     [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), T_mahMadg);
+    %     [q_mah, b_gmah] = mahony_filter(f, omega_meas, z_mag, q_mahprev, b_gmahprev, T_mahMadg);
+    %     q_mah_out(:,mahIdx) = q_mah;
+    %     b_gmah_out(:,mahIdx) = b_gmah;
+    %     t_mah(mahIdx) = t_ekf(EKF_idx);
+    %     q_mahprev = q_mah;
+    %     b_gmahprev = b_gmah;
+    %     mahIdx = mahIdx + 1;
+    % end
 
     % Propagate EKF
     if(sample_time_IMU >= EKF_dt)
@@ -195,38 +195,38 @@ for idx = 1:lenSim
 end
 clear RC_guidance_workspace
 
-for idx = 1:size(q_mah_out, 2)
-    out = quat2eul(q_mah_out(:,idx)');
-    psi_mah(idx) = out(1);
-    theta_mah(idx) = out(2);
-    phi_mah(idx) = out(3);
-end
+% for idx = 1:size(q_mah_out, 2)
+%     out = quat2eul(q_mah_out(:,idx)');
+%     psi_mah(idx) = out(1);
+%     theta_mah(idx) = out(2);
+%     phi_mah(idx) = out(3);
+% end
 
 %% Orientation estimation
-figure(5)
-subplot(131)
-plot(t_mah, phi_mah, 'r'); hold on
-plot(t_sim(1:length(x_pos)), phi, '--k');
-legend('phi Mahoney', 'phi true')
-xlabel('t [s]')
-ylabel('phi [rad]')
-grid on
-
-subplot(132)
-plot(t_mah, theta_mah, 'r'); hold on
-plot(t_sim(1:length(x_pos)), theta, '--k');
-legend('theta Mahoney', 'theta true')
-xlabel('t [s]')
-ylabel('theta [rad]')
-grid on
-
-subplot(133)
-plot(t_mah, psi_mah, 'r'); hold on
-plot(t_sim(1:length(x_pos)), psi, '--k');
-legend('psi Mahoney', 'psi true')
-xlabel('t [s]')
-ylabel('psi [rad]')
-grid on
+% figure(5)
+% subplot(131)
+% plot(t_mah, phi_mah, 'r'); hold on
+% plot(t_sim(1:length(x_pos)), phi, '--k');
+% legend('phi Mahoney', 'phi true')
+% xlabel('t [s]')
+% ylabel('phi [rad]')
+% grid on
+% 
+% subplot(132)
+% plot(t_mah, theta_mah, 'r'); hold on
+% plot(t_sim(1:length(x_pos)), theta, '--k');
+% legend('theta Mahoney', 'theta true')
+% xlabel('t [s]')
+% ylabel('theta [rad]')
+% grid on
+% 
+% subplot(133)
+% plot(t_mah, psi_mah, 'r'); hold on
+% plot(t_sim(1:length(x_pos)), psi, '--k');
+% legend('psi Mahoney', 'psi true')
+% xlabel('t [s]')
+% ylabel('psi [rad]')
+% grid on
 
 %% Unpacking
 p_est = [x_hat(1:3, 1:length(t_ekf))];

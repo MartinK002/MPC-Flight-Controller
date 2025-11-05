@@ -14,7 +14,7 @@ residual = realMeasurement - modelMeasurement;
 S = H * P * H' + R;
 
 % Get Kalman gain
-K = P * H' * S^-1;
+K = P * H' / S;
 
 % Get innovated states
 I = eye(18);
