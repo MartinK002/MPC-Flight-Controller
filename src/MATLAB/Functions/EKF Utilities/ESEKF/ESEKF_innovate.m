@@ -26,11 +26,11 @@ r = K * residual; % 17x1 vector
 % Update additive states
 x_hat = zeros(size(x_hat0));
 x_hat(1:12) = x_hat0(1:12) + r(1:12);       % update from position to biases normally
-x_hat(17:end) = x_hat0(17:end) + r(16:end); % update wind normally
+x_hat(17:end) = x_hat0(17:18) + r(16:17); % update wind normally
 
 % Update quaternion using group operations
 q_old = x_hat0(13:16);
-q_innovation = [1; r(13:15)];
+q_innovation = [1; 0.5*r(13:15)];
 q_new = quatmultiply(q_old', q_innovation')';
 q_new = q_new / norm(q_new);
 x_hat(13:16) = q_new;

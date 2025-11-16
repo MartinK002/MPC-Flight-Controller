@@ -11,33 +11,46 @@ omega = IMUMeasurements(4:end);
 n = length(x_hat0) - 1;
 
 %% Position derivative block
-F_pdot = [zeros(3, 3) eye(3)     zeros(3, n - 6)]; % position block
+F_pdot = zeros(3,n);
+F_pdot(1:3, 4:6) = eye(3);
+%F_pdot = [zeros(3, 3) eye(3)     zeros(3, n - 6)]; % position block
 %               p       v       b_a + b_g + q + w
 
 %% Quaternion derivative block
-omega_skew = [0 -omega(3) omega(2);
-              omega(3) 0 -omega(1);
-             -omega(2) omega(1) 0];
-F_qdot = [zeros(3, 9)  -eye(3)  -omega_skew  zeros(3,2)];
+b_g = x_hat0(10:12);
+omegac = omega - b_g;
+omega_skew = [0 -omegac(3) omegac(2);
+              omegac(3) 0 -omegac(1);
+             -omegac(2) omegac(1) 0];
+F_qdot = zeros(3, n);
+F_qdot(1:3, 10:12) = -eye(3);
+F_qdot(1:3, 13:15) = -omega_skew;
+%F_qdot = [zeros(3, 9)  -eye(3)  -omega_skew  zeros(3,2)];
 %         p + v + b_a    b_g    \delta theta     w
 
 %% Velocity derivative block
+b_a = x_hat0(7:9);
 q = x_hat0(13:16);
 R = quat2rotm(q');
-f_skew = [0 -f(3) f(2);
-          f(3) 0 -f(1);
-         -f(2) f(1) 0];
-F_vdot = [zeros(3, 6)  -R   zeros(3, 3)   -R*f_skew     zeros(3, 2)];
-%            p + v    b_a      b_g      \delta theta        w
+fc = f - b_a;
+f_skew = [0 -fc(3) fc(2);
+          fc(3) 0 -fc(1);
+         -fc(2) fc(1) 0];
+
+F_vdot = zeros(3, n);
+F_vdot(1:3, 7:9) = -R;
+F_vdot(1:3, 13:15) = -R*f_skew;
+%F_vdot = [zeros(3, 6)  -R   zeros(3, 3)   -R*f_skew     zeros(3, 2)];
+%            p + v      b_a     b_g      \delta theta         w
 
 %% Bias blocks
 F_bdot = zeros(6, n);
 
 %% Wind blocks
-F_wdot = zeros(3, n);
+F_wdot = zeros(2, n);
 
 %% Packing to output
-F = [F_pdot; F_vdot; F_qdot; F_bdot; F_wdot];
+F = [F_pdot; F_vdot; F_bdot; F_qdot; F_wdot];
 
 end
 
