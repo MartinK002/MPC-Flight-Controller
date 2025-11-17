@@ -37,7 +37,7 @@ x_hat0 = [p0; v0; b_a0; b_g0;  quat0; wind(:, 1)];
 
 %% Sampling frequencies of sensors
 f_GPS = 5;
-f_baro = 50;
+f_baro = 20;
 f_pitot = 20;
 f_mag = 100;
 
@@ -55,14 +55,14 @@ varVec_vel = [0.2379; 0.2219; 0.2240]; % δv process noise = var(accelerometer)
 varVec_ba = [6.9260e-04; 6.6903e-04; 6.7290e-04].^2; % δb_a process noise = var(b_a)
 varVec_bg = [2.6952e-04; 2.9545e-04; 3.5468e-04].^2; % δb_g process noise = var(b_g)
 varVec_quat = [0.0299; 0.0354; 0.0545]; % δθ process noise = var(gyroscope)
-varVec_wind = [0^2; 0^2];   % no wind in sim for now
+varVec_wind = [1^2; 1^2];   % no wind in sim for now
 
 Qc = diag([varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind]);
 Q = ESEKF_get_discrete_variance({varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind}, EKF_dt);
 
 R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
 R_baro = T_baro*diag(23.9098^2);
-R_pitot = T_pitot*diag([8.6184^2]);
+R_pitot = 100*T_pitot*diag([8.6184^2]);
 % R_mag = T_mag*diag((sqrt([26.5180; 28.9879; 26.3760]) * 10^-6).^2);
 R_mag = T_mag * [0.0073 0.0025 0.0016;
     0.0025 0.0054 -0.0039;
@@ -115,16 +115,16 @@ for idx = 1:lenSim
     end
 
 
-    % if (sample_time_pitot >= T_pitot)
-    %     sensorEnumerator = EKFSensorCall.PITOT;
-    %     z_pitot = pitot_model(X_out(:, idx), wind(:, idx), T_pitot);
-    %     R = R_pitot;
-    %     sample_time_pitot = 0;
-    %     measurement = z_pitot;
-    %     [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
-    %     P_prev = P_new;
-    %     x_hat(:, EKF_idx) = x_hatNew;
-    % end
+    if (sample_time_pitot >= T_pitot)
+        sensorEnumerator = EKFSensorCall.PITOT;
+        z_pitot = pitot_model(X_out(:, idx), wind(:, idx), T_pitot);
+        R = R_pitot;
+        sample_time_pitot = 0;
+        measurement = z_pitot;
+        [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
+        P_prev = P_new;
+        x_hat(:, EKF_idx) = x_hatNew;
+    end
 
     if (sample_time_mag >= T_mag)
         sensorEnumerator = EKFSensorCall.MAGNETOMETER;
@@ -241,24 +241,24 @@ grid on
 %% Plotting orientation
 figure(2)
 subplot(131)
-plot(t_ekf, phi_est, 'r'); hold on
-plot(t_sim(1:length(x_pos)), phi, '--k');
+plot(t_ekf, rad2deg(phi_est), 'r'); hold on
+plot(t_sim(1:length(x_pos)), rad2deg(phi), '--k');
 legend('phi estimated', 'phi true')
 xlabel('t [s]')
 ylabel('phi [rad]')
 grid on
 
 subplot(132)
-plot(t_ekf, theta_est, 'r'); hold on
-plot(t_sim(1:length(x_pos)), theta, '--k');
+plot(t_ekf, rad2deg(theta_est), 'r'); hold on
+plot(t_sim(1:length(x_pos)), rad2deg(theta), '--k');
 legend('theta estimated', 'theta true')
 xlabel('t [s]')
 ylabel('theta [rad]')
 grid on
 
 subplot(133)
-plot(t_ekf, psi_est, 'r'); hold on
-plot(t_sim(1:length(x_pos)), psi, '--k');
+plot(t_ekf, rad2deg(psi_est), 'r'); hold on
+plot(t_sim(1:length(x_pos)), rad2deg(psi), '--k');
 legend('psi estimated', 'psi true')
 xlabel('t [s]')
 ylabel('psi [rad]')
@@ -317,7 +317,25 @@ xlabel('t [s]')
 ylabel('b_{gz}')
 grid on
 
+%% Plotting wind
 figure(4)
+subplot(121)
+plot(t_ekf, w_est(1, :), 'r'); hold on
+plot(t_sim(1:length(x_pos)), wind(1, 1:lenSim), '--k');
+legend('w_{N}', 'w_{N} true')
+xlabel('t [s]')
+ylabel('w_{N}')
+grid on
+
+subplot(122)
+plot(t_ekf, w_est(2, :), 'r'); hold on
+plot(t_sim(1:length(x_pos)), wind(2, 1:lenSim), '--k');
+legend('w_{E}', 'w_{E} true')
+xlabel('t [s]')
+ylabel('w_{E}')
+grid on
+
+figure(5)
 plot(t_ekf, trace_P(1:length(t_ekf)))
 xlabel('t [s]')
 ylabel('trace(P)')
