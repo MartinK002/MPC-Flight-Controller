@@ -5,6 +5,9 @@ clear all
 close all
 load('EKF_data.mat')
 
+seed = 8148;
+rng(seed);
+
 x_pos = X_out(1,1:i); % x pozicija
 y_pos = X_out(2,1:i); % y pozicija
 z_pos = X_out(3,1:i); % z pozicija
@@ -55,15 +58,14 @@ varVec_vel = [0.2379; 0.2219; 0.2240]; % δv process noise = var(accelerometer)
 varVec_ba = [6.9260e-04; 6.6903e-04; 6.7290e-04].^2; % δb_a process noise = var(b_a)
 varVec_bg = [2.6952e-04; 2.9545e-04; 3.5468e-04].^2; % δb_g process noise = var(b_g)
 varVec_quat = [0.0299; 0.0354; 0.0545]; % δθ process noise = var(gyroscope)
-varVec_wind = [1^2; 1^2];   % no wind in sim for now
+varVec_wind = [0.5^2; 0.5^2];   % no wind in sim for now
 
 Qc = diag([varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind]);
 Q = ESEKF_get_discrete_variance({varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind}, EKF_dt);
 
 R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
 R_baro = T_baro*diag(23.9098^2);
-R_pitot = 100*T_pitot*diag([8.6184^2]);
-% R_mag = T_mag*diag((sqrt([26.5180; 28.9879; 26.3760]) * 10^-6).^2);
+R_pitot = 50*T_pitot*diag([8.6184^2]);
 R_mag = T_mag * [0.0073 0.0025 0.0016;
     0.0025 0.0054 -0.0039;
     0.0016 -0.0039 0.0046];
@@ -73,7 +75,7 @@ P_prev = 0*eye(17);
 %% Preallocating
 sample_time_GPS = 0;
 sample_time_baro = 0;
-sample_time_pitot = 5e-3;
+sample_time_pitot = 0;
 sample_time_mag = 0;
 sample_time_IMU = 0;
 
