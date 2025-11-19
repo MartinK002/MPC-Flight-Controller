@@ -1,6 +1,6 @@
 function out_meas = ESEKF_measurement_model(x_hat,sensorEnumerator)
-%EKF_MEASUREMENT_MODEL Summary of this function goes here
-%   Detailed explanation goes here
+%EKF_MEASUREMENT_MODEL(x_hat, sensorEnumerator) generates measurements
+%according to estimated states in the ESEKF (model measurements)
 
 % NOTE: q is a quaternion representing a rotation from the body to the NED
 % frame!

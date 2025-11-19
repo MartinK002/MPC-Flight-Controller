@@ -21,7 +21,7 @@ S = H * P * H' + R;
 K = P * H' / S;
 
 % Get innovation contribution
-r = K * residual; % 17x1 vector
+r = K * residual;
 
 % Update additive states
 x_hat = zeros(size(x_hat0));
