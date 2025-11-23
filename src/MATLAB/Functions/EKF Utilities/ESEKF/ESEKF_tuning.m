@@ -3,7 +3,10 @@
 %save('EKF_data.mat', 'X_out', 'Xdot_out', 't_sim', 'i', 'simstep')
 clear all
 close all
-load('EKF_data.mat')
+load('EKF_integration_debug_data.mat')
+t_sim = Tsim;
+i = length(t_sim);
+simstep = 1e-3;
 
 seed = 8148;
 rng(seed);
@@ -53,24 +56,26 @@ EKF_dt = 1/500;
 t_ekf = t_sim(1):EKF_dt:t_sim(length(x_pos));
 
 %% Setting up EKF matrices
-varVec_pos = zeros(3,1);    % δp process noise
-varVec_vel = [0.2379; 0.2219; 0.2240]; % δv process noise = var(accelerometer)
-varVec_ba = [6.9260e-04; 6.6903e-04; 6.7290e-04].^2; % δb_a process noise = var(b_a)
-varVec_bg = [2.6952e-04; 2.9545e-04; 3.5468e-04].^2; % δb_g process noise = var(b_g)
-varVec_quat = [0.0299; 0.0354; 0.0545]; % δθ process noise = var(gyroscope)
-varVec_wind = [0.5^2; 0.5^2];   % no wind in sim for now
+% varVec_pos = zeros(3,1);    % δp process noise
+% varVec_vel = [0.2379; 0.2219; 0.2240]; % δv process noise = var(accelerometer)
+% varVec_ba = [6.9260e-04; 6.6903e-04; 6.7290e-04].^2; % δb_a process noise = var(b_a)
+% varVec_bg = [2.6952e-04; 2.9545e-04; 3.5468e-04].^2; % δb_g process noise = var(b_g)
+% varVec_quat = [0.0299; 0.0354; 0.0545]; % δθ process noise = var(gyroscope)
+% varVec_wind = [0.5^2; 0.5^2];   % no wind in sim for now
+% 
+% Qc = diag([varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind]);
+% Q = ESEKF_get_discrete_variance({varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind}, EKF_dt);
+% 
+% R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
+% R_baro = T_baro*diag(23.9098^2);
+% R_pitot = 50*T_pitot*diag([8.6184^2]);
+% R_mag = T_mag * [0.0073 0.0025 0.0016;
+%     0.0025 0.0054 -0.0039;
+%     0.0016 -0.0039 0.0046];
+% 
+% P_prev = 0*eye(17);
 
-Qc = diag([varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind]);
-Q = ESEKF_get_discrete_variance({varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind}, EKF_dt);
-
-R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
-R_baro = T_baro*diag(23.9098^2);
-R_pitot = 50*T_pitot*diag([8.6184^2]);
-R_mag = T_mag * [0.0073 0.0025 0.0016;
-    0.0025 0.0054 -0.0039;
-    0.0016 -0.0039 0.0046];
-
-P_prev = 0*eye(17);
+EKF_Setup;
 
 %% Preallocating
 sample_time_GPS = 0;
@@ -78,6 +83,8 @@ sample_time_baro = 0;
 sample_time_pitot = 0;
 sample_time_mag = 0;
 sample_time_IMU = 0;
+
+wrapper_timer = 0;
 
 % Allocate estimation vector
 x_hat = zeros(18, length(t_ekf));
@@ -88,74 +95,87 @@ EKF_idx = 1;
 b_a = [b_a0, zeros(3, length(t_sim))];
 b_g = [b_g0, zeros(3, length(t_sim))];
 
+omega_filt = 0;
+alpha = EKF_dt/(5e-3 + EKF_dt);
 
 %% Simulating EKF on simulation state vector dataset
 for idx = 1:lenSim
 
 
-    % Measure and innovate based on sensor readings
-    if(sample_time_GPS >= T_GPS)
-        sensorEnumerator = EKFSensorCall.GPS;
-        z_GPS = GPS_model(X_out(:, idx), T_GPS);
-        R = R_GPS;
-        sample_time_GPS = 0;
-        measurement = z_GPS;
-        [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
-        P_prev = P_new;
-        x_hat(:, EKF_idx) = x_hatNew;
-    end
-
-    if (sample_time_baro >= T_baro)
-        sensorEnumerator = EKFSensorCall.BAROMETER;
-        z_baro = bmp390_model(X_out(:, idx), T_baro);
-        R = R_baro;
-        sample_time_baro = 0;
-        measurement = z_baro;
-        [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
-        P_prev = P_new;
-        x_hat(:, EKF_idx) = x_hatNew;
-    end
-
-
-    if (sample_time_pitot >= T_pitot)
-        sensorEnumerator = EKFSensorCall.PITOT;
-        z_pitot = pitot_model(X_out(:, idx), wind(:, idx), T_pitot);
-        R = R_pitot;
-        sample_time_pitot = 0;
-        measurement = z_pitot;
-        [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
-        P_prev = P_new;
-        x_hat(:, EKF_idx) = x_hatNew;
-    end
-
-    if (sample_time_mag >= T_mag)
-        sensorEnumerator = EKFSensorCall.MAGNETOMETER;
-        z_mag = mag_model(X_out(:, idx), T_mag);
-        R = R_mag;
-        sample_time_mag = 0;
-        measurement = z_mag;
-        [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
-        P_prev = P_new;
-        x_hat(:, EKF_idx) = x_hatNew;
-
-    end
-
-    % Propagate EKF
-    if(sample_time_IMU >= EKF_dt)
-
-        [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), EKF_dt);
-        %f_plot(:, EKF_idx) = omega_meas;
-        IMUMeasurements = [f;omega_meas];
-        [x_hatNew, P_new] = ESEKF_propagate(x_hat(:, EKF_idx), IMUMeasurements, P_prev, Q, EKF_dt);
+    % % Measure and innovate based on sensor readings
+    % if(sample_time_GPS >= T_GPS)
+    %     sensorEnumerator = EKFSensorCall.GPS;
+    %     z_GPS = GPS_model(X_out(:, idx), T_GPS);
+    %     R = R_GPS;
+    %     sample_time_GPS = 0;
+    %     measurement = z_GPS;
+    %     [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
+    %     P_prev = P_new;
+    %     x_hat(:, EKF_idx) = x_hatNew;
+    % end
+    % 
+    % if (sample_time_baro >= T_baro)
+    %     sensorEnumerator = EKFSensorCall.BAROMETER;
+    %     z_baro = bmp390_model(X_out(:, idx), T_baro);
+    %     R = R_baro;
+    %     sample_time_baro = 0;
+    %     measurement = z_baro;
+    %     [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
+    %     P_prev = P_new;
+    %     x_hat(:, EKF_idx) = x_hatNew;
+    % end
+    % 
+    % 
+    % if (sample_time_pitot >= T_pitot)
+    %     sensorEnumerator = EKFSensorCall.PITOT;
+    %     z_pitot = pitot_model(X_out(:, idx), wind(:, idx), T_pitot);
+    %     R = R_pitot;
+    %     sample_time_pitot = 0;
+    %     measurement = z_pitot;
+    %     [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
+    %     P_prev = P_new;
+    %     x_hat(:, EKF_idx) = x_hatNew;
+    % end
+    % 
+    % if (sample_time_mag >= T_mag)
+    %     sensorEnumerator = EKFSensorCall.MAGNETOMETER;
+    %     z_mag = mag_model(X_out(:, idx), T_mag);
+    %     R = R_mag;
+    %     sample_time_mag = 0;
+    %     measurement = z_mag;
+    %     [x_hatNew, P_new] = ESEKF_innovate(x_hat(:,EKF_idx), measurement, P_prev, R, sensorEnumerator);
+    %     P_prev = P_new;
+    %     x_hat(:, EKF_idx) = x_hatNew;
+    % 
+    % end
+    % 
+    % % Propagate EKF
+    % if(sample_time_IMU >= EKF_dt)
+    % 
+    %     [f, omega_meas] = IMU_model(X_out(:, idx), Xdot_out(:, idx), b_a(:, idx), b_g(:, idx), EKF_dt);
+    %     omega_filt = omega_filt + alpha*(omega_meas-omega_filt);
+    %     % omega_plot(:, EKF_idx) = omega_filt;
+    %     % f_plot(:, EKF_idx) = omega_meas;
+    %     IMUMeasurements = [f;omega_meas];
+    %     [x_hatNew, P_new] = ESEKF_propagate(x_hat(:, EKF_idx), IMUMeasurements, P_prev, Q, EKF_dt);
+    %     P_prev = P_new;
+    %     EKF_idx = EKF_idx + 1;
+    %     x_hat(:, EKF_idx) = x_hatNew;
+    %     sample_time_IMU = 0;
+    %     trace_P(EKF_idx) = trace(P_prev);
+    %     if(trace_P(EKF_idx)>12e24)
+    %         P_max = P_prev;
+    %     end
+    % 
+    % 
+    % end
+    if(wrapper_timer >= EKF_dt)
+        [x_hatNew, P_new] = ESEKF_wrapper(x_hat(:, EKF_idx), X_out(:, idx), Xdot_out(:,idx), wind(:, idx), P_prev, Qc_struct, R_struct, deltaTime, b_a(:, idx), b_g(:, idx));
         P_prev = P_new;
         EKF_idx = EKF_idx + 1;
         x_hat(:, EKF_idx) = x_hatNew;
-        sample_time_IMU = 0;
         trace_P(EKF_idx) = trace(P_prev);
-        if(trace_P(EKF_idx)>12e24)
-            P_max = P_prev;
-        end
-
+        wrapper_timer = 0;
 
     end
 
@@ -165,11 +185,12 @@ for idx = 1:lenSim
     b_g(:, idx+1) = b_gNew;
 
     % Increment counter
-    sample_time_GPS = sample_time_GPS + simstep;
-    sample_time_baro = sample_time_baro + simstep;
-    sample_time_pitot = sample_time_pitot + simstep;
-    sample_time_mag = sample_time_mag + simstep;
-    sample_time_IMU = sample_time_IMU + simstep;
+    wrapper_timer = wrapper_timer + simstep;
+    % sample_time_GPS = sample_time_GPS + simstep;
+    % sample_time_baro = sample_time_baro + simstep;
+    % sample_time_pitot = sample_time_pitot + simstep;
+    % sample_time_mag = sample_time_mag + simstep;
+    % sample_time_IMU = sample_time_IMU + simstep;
 
 end
 
