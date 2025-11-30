@@ -3,10 +3,10 @@
 %save('EKF_data.mat', 'X_out', 'Xdot_out', 't_sim', 'i', 'simstep')
 clear all
 close all
-load('EKF_integration_debug_data.mat')
-t_sim = Tsim;
-i = length(t_sim);
-simstep = 1e-3;
+load('EKF_data.mat')
+%t_sim = Tsim;
+%i = length(t_sim);
+%simstep = 1e-3;
 
 seed = 8148;
 rng(seed);
@@ -90,10 +90,12 @@ wrapper_timer = 0;
 x_hat = zeros(18, length(t_ekf));
 x_hat(:, 1) = x_hat0;
 EKF_idx = 1;
+eigs_idx = 1;
+eigs_total = zeros(length(x_hat0) - 1);
 
 % Allocate bias vector
-b_a = [b_a0, zeros(3, length(t_sim))];
-b_g = [b_g0, zeros(3, length(t_sim))];
+b_a = [b_a0];
+b_g = [b_g0];
 
 omega_filt = 0;
 alpha = EKF_dt/(5e-3 + EKF_dt);
@@ -170,12 +172,14 @@ for idx = 1:lenSim
     % 
     % end
     if(wrapper_timer >= EKF_dt)
-        [x_hatNew, P_new] = ESEKF_wrapper(x_hat(:, EKF_idx), X_out(:, idx), Xdot_out(:,idx), wind(:, idx), P_prev, Qc_struct, R_struct, deltaTime, b_a(:, idx), b_g(:, idx));
+        %[x_hatNew, P_new, omega_unused, eigs] = ESEKF_wrapper(x_hat(:, EKF_idx), X_out(:, idx), Xdot_out(:,idx), wind(:, idx), P_prev, Qc_struct, R_struct, deltaTime, b_a(:, idx), b_g(:, idx));
+        [x_hatNew, P_new] = ESEKF_wrapper_aug(x_hat(:, EKF_idx), X_out(:, idx), Xdot_out(:,idx), wind(:, idx), P_prev, Qc_struct, R_struct, deltaTime, b_a(:, idx), b_g(:, idx));
         P_prev = P_new;
         EKF_idx = EKF_idx + 1;
         x_hat(:, EKF_idx) = x_hatNew;
         trace_P(EKF_idx) = trace(P_prev);
         wrapper_timer = 0;
+        %eigs_total(:, end+1) = eigs;
 
     end
 
@@ -195,6 +199,11 @@ for idx = 1:lenSim
 end
 
 clear RC_guidance_workspace
+% plot(T_pitot*(1:size(eigs_total, 2)), eigs_total(1:6, :));
+% legend('pn', 'pe', 'pd', 'vn', 've', 'vd', 'bax', 'bay', 'baz', 'bgx', 'bgy', 'bgz', 'q1', 'q2', 'q3', 'wn', 'we')
+% xlabel('t [s]')
+% ylabel('\lambda')
+% grid on
 %% Unpacking
 p_est = [x_hat(1:3, 1:length(t_ekf))];
 v_est = [x_hat(4:6, 1:length(t_ekf))];

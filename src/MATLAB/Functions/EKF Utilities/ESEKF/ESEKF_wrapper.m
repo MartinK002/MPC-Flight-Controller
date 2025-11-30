@@ -1,9 +1,12 @@
-function [x_hat, P, omega_out] = ESEKF_wrapper(x_hat0, x_sim, xdot_sim, wind_sim, P_prev, Qc_struct, Rsens, deltaTime, b_asim, b_gsim)
+function [x_hat, P, omega_out, eigenvalues_out] = ESEKF_wrapper(x_hat0, x_sim, xdot_sim, wind_sim, P_prev, Qc_struct, Rsens, deltaTime, b_asim, b_gsim)
 %ESEKF_WRAPPER(x_hat0, x_sim, xdot_sim, wind_sim, P_prev,
 %Qc_struct, Rsens, deltaTime) wraps all the EKF steps into one function to
 %be used in simulation
 
-
+persistent eigenvalues_prev
+if(isempty(eigenvalues_prev))
+    eigenvalues_prev = 0;
+end
 % persistent x_hat_out P_out omega_out_out
 % if(isempty(x_hat_out))
 %     x_hat_out = x_hat0;
@@ -15,6 +18,14 @@ function [x_hat, P, omega_out] = ESEKF_wrapper(x_hat0, x_sim, xdot_sim, wind_sim
 % if(isempty(omega_out_out))
 %     omega_out_out = zeros(3,1);
 % end
+%% Extract sample times
+EKF_dt = deltaTime{1};
+T_GPS = deltaTime{2};
+T_baro = deltaTime{3};
+T_pitot = deltaTime{4};
+T_mag = deltaTime{5};
+%T_sim = deltaTime{6};
+
 %% Initialize sample times
 persistent sample_time_GPS sample_time_baro sample_time_pitot sample_time_mag sample_time_IMU
 persistent initSampleTime
@@ -26,13 +37,6 @@ if(isempty(initSampleTime))
     sample_time_IMU = 0;
     initSampleTime = true;
 end
-%% Extract sample times
-EKF_dt = deltaTime{1};
-T_GPS = deltaTime{2};
-T_baro = deltaTime{3};
-T_pitot = deltaTime{4};
-T_mag = deltaTime{5};
-%T_sim = deltaTime{6};
 
 %% Extract sensor covariances
 persistent R_GPS R_baro R_pitot R_mag RInit
@@ -64,8 +68,19 @@ sample_time_pitot = sample_time_pitot + EKF_dt;
 sample_time_mag = sample_time_mag + EKF_dt;
 sample_time_IMU = sample_time_IMU + EKF_dt;
 
-if(sample_time_mag == T_mag)
-    temp = true;
+% Propagate EKF
+if(sample_time_IMU >= EKF_dt)
+
+    [f, omega_meas] = IMU_model(x_sim, xdot_sim, b_asim, b_gsim, EKF_dt);
+    IMUMeasurements = [f;omega_meas];
+    [x_hat, P] = ESEKF_propagate(x_hat0, IMUMeasurements, P_prev, Q, EKF_dt);
+    sample_time_IMU = 0;
+    x_hat0 = x_hat;
+    P_prev = P;
+
+    omega_filt = omega_filt + alpha*(omega_meas-omega_filt);
+    omega_out = omega_filt;
+
 end
 
 % Measure and innovate based on sensor readings
@@ -101,6 +116,11 @@ if (sample_time_pitot >= T_pitot)
     [x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
     x_hat0 = x_hat;
     P_prev = P;
+
+    % [f, omega_meas] = IMU_model(x_sim, xdot_sim, b_asim, b_gsim, EKF_dt);
+    % IMUMeasurements = [f;omega_meas];
+    eigenvalues = gramian_eig_comp(x_hat0, IMUMeasurements, sensorEnumerator, T_pitot);
+    eigenvalues_prev = eigenvalues;
 end
 
 if (sample_time_mag >= T_mag)
@@ -114,19 +134,6 @@ if (sample_time_mag >= T_mag)
     P_prev = P;
 
 end
-
-% Propagate EKF
-if(sample_time_IMU >= EKF_dt)
-
-    [f, omega_meas] = IMU_model(x_sim, xdot_sim, b_asim, b_gsim, EKF_dt);
-    IMUMeasurements = [f;omega_meas];
-    [x_hat, P] = ESEKF_propagate(x_hat0, IMUMeasurements, P_prev, Q, EKF_dt);
-    sample_time_IMU = 0;
-
-    omega_filt = omega_filt + alpha*(omega_meas-omega_filt);
-    omega_out = omega_filt;
-
-end
-
+eigenvalues_out = eigenvalues_prev;
 end
 
