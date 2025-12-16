@@ -46,7 +46,6 @@ numTurns = currentSegment.special.numTurns;
 V_G = V(1:2);
 v_G = norm(V_G, 2);
 p = P(1:2);
-z = P(3);
 
 % Guidance for line segment case
 if(isequal(currentSegment.mode, 'line'))
@@ -65,8 +64,7 @@ if(isequal(currentSegment.mode, 'line'))
         end
     end
 
-    % Calculating lookahead vector
-
+    % == CALCULATING L1 DYNAMICS PARAMETERS ==
     P_L = 10;   % lookahead dynamics period
 
     q_L = P_L * zeta_L/pi;  % lookahead dynamics weight
@@ -74,8 +72,11 @@ if(isequal(currentSegment.mode, 'line'))
     k_L = 4 * zeta_L^2;     % lookahead dynamics gain
 
     L1 = q_L * v_G;         % lookahead distance
+    % == CALCULATING L1 DYNAMICS PARAMETERS ==
 
-    % Calculating closest point on segment
+    % === L1 GUIDANCE CALCULATIONS ===
+
+    % Calculating closest point on line
     t = dot(v,d) / dot(d,d);   % the idea is to project v onto d and using that to find closest point on the line segment to the plane
 
     t_clamped = max(0, min(1,t));  % clamping t to prevent crazy shit
@@ -101,7 +102,7 @@ if(isequal(currentSegment.mode, 'line'))
     if(norm(p_goal - p_0, 2) > norm(d))    % capping goal point to end of segment
         p_goal = p_1;
     end
-    
+
     z_goal = z_0 + (z_1 - z_0) * norm(p_goal - p_0, 2) / norm(d, 2);  % interpolating goal point altitude for visualization
 
     trackError = p - p_goal;
@@ -113,7 +114,7 @@ if(isequal(currentSegment.mode, 'line'))
     p_goal = [p_goal; z_goal];
 
 
-% Guidance for arc transition segment
+    % Guidance for arc transition segment
 elseif (isequal(currentSegment.mode, 'arcTransition'))
 
     e = p_1 - p;    % difference between endpoint and real position
@@ -133,7 +134,7 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
     T1 = p_0;
     T2 = p_1;
 
-    % Calculating lookahead arc length
+    % == CALCULATING L1 DYNAMICS PARAMETERS ==
     P_L = 5;
 
     q_L = P_L * zeta_L/pi;
@@ -142,7 +143,15 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
 
     L1 = q_L * v_G;
 
-    % Getting closest point on arc
+    % Minimum radius check
+    d = C - p;
+    if(L1 > R && abs(d - R)<= L1)
+        L1 = max(abs(d - R), L1);
+        q_L = L1/v_G;
+    end
+    % == CALCULATING L1 DYNAMICS PARAMETERS ==
+
+    % == WORKING OUT DESIRED ALTITUDE BEARING
     r_prime = p - C;
 
     r_hat = r_prime / norm(r_prime, 2);
@@ -160,7 +169,6 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
     phi_goal = acos( dot((t1c), (p_goal - C(1:2))) / (norm(t1c, 2) * norm((p_goal - C(1:2)), 2)));  % angle spanned by goal point on arc
 
     phi_closest = acos( dot(t1c, p_c - C(1:2)) / (norm(t1c, 2) * norm(p_c - C(1:2), 2)) );  % angle spanned by closest point on arc
-
     if(phi_goal > phi_tot)
         p_goal = T2;   % capping goal point to end of arc
         phi_goal = phi_tot;
@@ -168,28 +176,25 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
         p_goal = T1;    % capping goal to start of arc
         phi_goal = 0;
     end
+    % == WORKING OUT DESIRED ALTITUDE
 
-    trackError = p - p_goal;
-
-    sin_eta = max(-1, min(-(V_G(1) * trackError(2) - V_G(2) * trackError(1)) / ( norm(trackError,2) * norm(V_G,2) ), 1)); % v_G × trackError
-
-    z_goal = z_0 + (z_1 - z_0) * (phi_goal / phi_tot);   % interpolating altitude w.r.t. swept angle around arc, lookahead point altitude for visualization
-
-    z_desired = z_0 + (z_1 - z_0) * (phi_closest / phi_tot);  % desired altitude
-
-    d = C - p;
+    % === L1 GUIDANCE CALCULATIONS ===
     chi = atan2(V_G(2), V_G(1));
     chi_d = atan2(d(2), d(1));
     gamma = acos(max(-1, min(1, ((L1^2 + norm(d)^2 - R^2)/(2*L1*norm(d))) ) ) );
     chi_l = wrapToPi(chi_d - s_loit*gamma);
     eta = max(-pi/2, min(pi/2, wrapToPi(chi_l - chi)));
     sin_eta = sin(eta);
+    z_desired = z_0 + (z_1 - z_0) * (phi_closest / phi_tot);  % desired altitude
+    % === L1 GUIDANCE CALCULATIONS ===
 
+    % -LEGACY- displaying "lookahead" point for debugging
+    z_goal = z_0 + (z_1 - z_0) * (phi_goal / phi_tot);   % interpolating altitude w.r.t. swept angle around arc, lookahead point altitude for visualization
     p_goal = [p_goal; z_goal];
 
-% Guidance for loiter segment case
+    % Guidance for loiter segment case
 else
-  
+
     e = p_1 - p;    % difference between endpoint and real position
 
     phi_tot = 2 * pi * numTurns;    % total required angle span by loitering
@@ -211,7 +216,7 @@ else
     T1 = p_0;
     T2 = p_1;
 
-    % Calculating lookahead arc length
+    % == CALCULATING L1 DYNAMICS PARAMETERS ==
     P_L = 5;
 
     q_L = P_L * zeta_L/pi;
@@ -220,13 +225,13 @@ else
 
     L1 = q_L * v_G;
 
-    d = p - C;
+    d = C - p;
     if(L1 > R && abs(d - R)<= L1)
         L1 = max(abs(d - R), L1);
         q_L = L1/v_G;
     end
 
-    % Getting closest point on arc
+    % === WORKING OUT THE LOITER PROGRESS === %
     r_prime = p - C;
 
     r_hat = r_prime / norm(r_prime, 2);
@@ -241,7 +246,7 @@ else
 
     currBearing = atan2(p_c(2) - C(2), p_c(1) - C(1));
     deltaPhi = currBearing - prevBearing;
-    
+
     % wrap to (-pi, pi]
     if deltaPhi >  pi, deltaPhi = deltaPhi - 2*pi; end
     if deltaPhi <= -pi, deltaPhi = deltaPhi + 2*pi; end
@@ -250,8 +255,11 @@ else
     prevBearing = currBearing;
 
     turns = abs(phi_span)/(2*pi);
+    % === WORKING OUT THE LOITER PROGRESS === %
 
-    t1c = T1 - C; 
+
+    % --LEGACY-- - for visualization of lookahead point
+    t1c = T1 - C;
 
     phi_L = L1 / R * s_loit; % angle spanned by lookahead arc
 
@@ -259,37 +267,25 @@ else
 
     phi_goal = acos( dot((t1c), (p_goal - C(1:2))) / (norm(t1c, 2) * norm((p_goal - C(1:2)), 2)));  % angle spanned by goal point on arc
 
-    phi_closest = acos( dot(t1c, p_c - C(1:2)) / (norm(t1c, 2) * norm(p_c - C(1:2), 2)) );  % angle spanned by closest point on arc
-
     if(phi_goal > phi_tot)
         p_goal = T2;   % capping goal point to end of arc
-        phi_goal = phi_tot;
     elseif(phi_goal < 0)
         p_goal = T1;    % capping goal to start of arc
-        phi_goal = 0;
     end
 
-    trackError = p - p_goal;
-
-    sin_eta = max(-1, min(-(V_G(1) * trackError(2) - V_G(2) * trackError(1)) / ( norm(trackError,2) * norm(V_G,2) ), 1)); % v_G × trackError
-
-    d = C - p;
+    % === L1 GUIDANCE CALCULATIONS ===
     chi = atan2(V_G(2), V_G(1));
     chi_d = atan2(d(2), d(1));
     gamma = acos(max(-1, min(1, ((L1^2 + norm(d)^2 - R^2)/(2*L1*norm(d))) ) ) );
     chi_l = wrapToPi(chi_d - s_loit*gamma);
     eta = max(-pi/2, min(pi/2, wrapToPi(chi_l - chi)));
     sin_eta = sin(eta);
-
-    % e_r = norm(p - C)  - R;
-    % eta = atan2(e_r, L1);
-    % sin_eta = s_loit*sin(eta);
-
-    z_goal = z_0;   % interpolating altitude w.r.t. swept angle around arc, lookahead point altitude for visualization
-
     z_desired = z_0;  % desired altitude
+    % === L1 GUIDANCE CALCULATIONS ===
 
-    p_goal = [p_goal; z_goal];
+    % --LEGACY-- SIM DEBUG VISUALIZATION
+    z_goal = z_0;   % "lookahead" altitude for visualisation
+    p_goal = [p_goal; z_goal]; % "lookahead point", from legacy code
 
 
 end

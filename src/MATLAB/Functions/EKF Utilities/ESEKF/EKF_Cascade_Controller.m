@@ -70,17 +70,45 @@ psi = angles(1);
 theta = angles(2);
 phi = angles(3);
 
+%% Prefiltering
+% Initializing filter
+persistent phi_filt theta_filt
+if(isempty(phi_filt))
+    phi_filt = phi;
+    theta_filt = theta;
+    %psi_filt = psi;
+end
+T_phi = 0;
+T_theta = 0;
+alpha_phi = Td/(T_phi + Td);
+alpha_theta = Td/(T_theta + Td);
+
+phi_filt = phi_filt + alpha_phi*(phi - phi_filt);
+theta_filt = theta_filt + alpha_theta*(theta - theta_filt);
 
 %% Altitude and velocity error calculation
+% Initializing filter
+persistent u_filt z_filt
+if(isempty(u_filt))
+    u_filt = u_real;
+    z_filt = z;
+end
+T_v = 0;
+T_z = 0;
+alpha_v = Td/(T_v + Td);
+alpha_z = Td/(T_z + Td);
+u_filt = u_filt + alpha_v*(v - u_filt);
+z_filt = z_filt + alpha_z*(z - z_filt);
+
 z_error = -(z_desired - z);
-u_error = u - u_real;
+u_error = u - u_filt;
 
 %% Altitude and speed control
 % We wanna remove steady state error and want the reference transition to
 % be smooth hence PI-D
 
-Kp_T = 0.5; Ki_T = 0.2; Kd_T = 0;
-Kp_diff = 0.3; Ki_diff = 0.1; Kd_diff = 0.01;
+Kp_T = 0.5; Ki_T = 0.1; Kd_T = 0;
+Kp_diff = 0.2; Ki_diff = 0.1; Kd_diff = 0;
 
 dT_cmd = Kp_T * u_error + Ki_T * integral_T + dT_start - Kd_T * (u_real - u_prev)/Td;
 u_prev = u_real;
@@ -101,10 +129,14 @@ end
 % Useing angle loop and coordinated turn algorithm to generate euler angle
 % rates
 
+p_max = 1.5;
+q_max = 1.5;
+r_max = 1.5;
+
 Kp_thetadot = 9;
 Kp_phidot = 8;
 
-theta_err = theta_des - theta;
+theta_err = theta_des - theta_filt;
 phi_err = phi_des - phi;
 
 % Euler angle rates
@@ -120,9 +152,9 @@ Jacobian_NED2b = [1     0            -sin(theta_des);
 omega_b_des = Jacobian_NED2b * eulerRateVec;
 
 % Unpacking rates
-p_des = omega_b_des(1);
-q_des = omega_b_des(2);
-r_des = omega_b_des(3);
+p_des = max(-p_max, min(omega_b_des(1), p_max));
+q_des = max(-q_max, min(omega_b_des(2), q_max));
+r_des = max(-r_max, min(omega_b_des(3), r_max));
 
 
 %% Control surface setting
@@ -130,9 +162,9 @@ r_des = omega_b_des(3);
 % loops
 
 % Gains
-Kp_p = 0.3; Ki_p = 0.1;
+Kp_p = 0.2; Ki_p = 0.2;
 Kp_q = 0.3; Ki_q = 0.8;
-Kp_r = 1.5; Ki_r = 1;
+Kp_r = 0.5; Ki_r = 0.2;
 
 % Errors
 p_err = (p_des - p);

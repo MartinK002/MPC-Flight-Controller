@@ -58,7 +58,7 @@ end
 persistent omega_filt alpha
 if(isempty(omega_filt))
     omega_filt = zeros(3,1);
-    alpha = EKF_dt/(8e-3 + EKF_dt);
+    alpha = EKF_dt/(1e-2 + EKF_dt);
 end
 
 %% Do EKF stuff
@@ -74,11 +74,12 @@ if(sample_time_IMU >= EKF_dt)
     [f, omega_meas] = IMU_model(x_sim, xdot_sim, b_asim, b_gsim, EKF_dt);
     IMUMeasurements = [f;omega_meas];
     [x_hat, P] = ESEKF_propagate(x_hat0, IMUMeasurements, P_prev, Q, EKF_dt);
+    omega_corr = omega_meas - x_hat(10:12); % correcting by bias
     sample_time_IMU = 0;
     x_hat0 = x_hat;
     P_prev = P;
 
-    omega_filt = omega_filt + alpha*(omega_meas-omega_filt);
+    omega_filt = omega_filt + alpha*(omega_corr-omega_filt);
     omega_out = omega_filt;
 
 end

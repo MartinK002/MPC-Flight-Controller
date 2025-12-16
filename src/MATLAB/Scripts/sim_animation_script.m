@@ -40,7 +40,7 @@ graph_len = i;
 %% Drawing the results
 
 figure(1);
-L = 1;
+L = 2.5;
 
 traj_cnt = 1;
 r_NWUplot = zeros(3, length([1:animstep:length(Tsim)]));

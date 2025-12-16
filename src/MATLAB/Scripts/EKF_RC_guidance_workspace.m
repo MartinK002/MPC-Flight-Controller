@@ -13,7 +13,7 @@
 % coordinate system.
 clc
 clear all
-close all
+%close all
 linewidth = 2;
 d2r = pi/180;
 global segmentSelect segment threshold terminate integral_z Td u_prev v_prev loitThreshold

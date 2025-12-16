@@ -1,12 +1,12 @@
 %% Setting up EKF
-% R_NED2b = rotmat_NED_2_body(x0(10), x0(11), x0(12));
-% R_b2NED = R_NED2b';
-% p0 = [x0(1); x0(2); x0(3)];
-% v0 = R_b2NED * [x0(4); x0(5); x0(6)];
-% quat0 = rotm2quat(R_b2NED)';
-% b_a0 = [-0.2987; -0.2871; 0.1841];
-% b_g0 = [-0.0002; 0.0244; 0.0035];
-% x_hat0 = [p0; v0; b_a0; b_g0;  quat0; wind(:, 1)];
+R_NED2b = rotmat_NED_2_body(x0(10), x0(11), x0(12));
+R_b2NED = R_NED2b';
+p0 = [x0(1); x0(2); x0(3)];
+v0 = R_b2NED * [x0(4); x0(5); x0(6)];
+quat0 = rotm2quat(R_b2NED)';
+b_a0 = [-0.2987; -0.2871; 0.1841];
+b_g0 = [-0.0002; 0.0244; 0.0035];
+x_hat0 = [p0; v0; b_a0; b_g0;  quat0; wind(:, 1)];
 
 % Sample times
 f_GPS = 5;
