@@ -114,23 +114,23 @@ if (sample_time_baro >= T_baro)
 end
 
 
-if (sample_time_pitot >= T_pitot)
-    sensorEnumerator = EKFSensorCall.PITOT;
-    z_pitot = pitot_model(x_sim, wind_sim, T_pitot);
-    R = R_pitot;
-    sample_time_pitot = 0;
-    measurement = z_pitot;
-
-    R_cell{end+1} = R;
-    meas_cell{end+1} = measurement;
-    meas_enums{end+1} = sensorEnumerator;
-    %[x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
-    %x_hat0 = x_hat;
-    %P_prev = P;
-
-    % [f, omega_meas] = IMU_model(x_sim, xdot_sim, b_asim, b_gsim, EKF_dt);
-    % IMUMeasurements = [f;omega_meas];
-end
+% if (sample_time_pitot >= T_pitot)
+%     sensorEnumerator = EKFSensorCall.PITOT;
+%     z_pitot = pitot_model(x_sim, wind_sim, T_pitot);
+%     R = R_pitot;
+%     sample_time_pitot = 0;
+%     measurement = z_pitot;
+% 
+%     R_cell{end+1} = R;
+%     meas_cell{end+1} = measurement;
+%     meas_enums{end+1} = sensorEnumerator;
+%     %[x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
+%     %x_hat0 = x_hat;
+%     %P_prev = P;
+% 
+%     % [f, omega_meas] = IMU_model(x_sim, xdot_sim, b_asim, b_gsim, EKF_dt);
+%     % IMUMeasurements = [f;omega_meas];
+% end
 
 if (sample_time_mag >= T_mag)
     sensorEnumerator = EKFSensorCall.MAGNETOMETER;

@@ -31,15 +31,16 @@ varVec_vel = [0.2379; 0.2219; 0.2240]; % δv process noise = var(accelerometer)
 varVec_ba = [6.9260e-04; 6.6903e-04; 6.7290e-04].^2; % δb_a process noise = var(b_a)
 varVec_bg = [2.6952e-04; 2.9545e-04; 3.5468e-04].^2; % δb_g process noise = var(b_g)
 varVec_quat = [0.0299; 0.0354; 0.0545]; % δθ process noise = var(gyroscope)
-varVec_wind = [0.5^2; 0.5^2];   % no wind in sim for now
+varVec_wind = [0^2; 0^2];   % no wind in sim for now
 Qc_struct = {varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind};
 
 R_GPS = diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
 R_baro = diag(23.9098^2);
 R_pitot = 50*diag([8.6184^2]);
-R_mag = [0.0073 0.0025 0.0016;
-    0.0025 0.0054 -0.0039;
-    0.0016 -0.0039 0.0046];
+% R_mag = [0.0073 0.0025 0.0016;
+%     0.0025 0.0054 -0.0039;
+%     0.0016 -0.0039 0.0046];
+R_mag = diag([0.0073, 0.0054, 0.0046]);
 
 R_struct = {R_GPS, R_baro, R_pitot, R_mag};
 

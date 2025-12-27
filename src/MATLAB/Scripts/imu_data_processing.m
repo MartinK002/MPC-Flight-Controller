@@ -8,7 +8,7 @@ accScaled = data(:,1:3).*accFactor;
 gyrScaled = data(:,4:6).*gyrFactor;
 scaledData = [accScaled gyrScaled];
 
-% get man
+% get mean
 axm = mean(accScaled(:,1));
 aym = mean(accScaled(:,2));
 azm = mean(accScaled(:,3)- 9.80645);
