@@ -27,7 +27,7 @@ gyv = var(gyrScaled(:,2));
 gzv = var(gyrScaled(:,3));
 
 meanVect = [axm aym azm gxm gym gzm]
-varVect = [axv ayv azv gxv gyv gzv] / 20e-3
+varVect = [axv ayv azv gxv gyv gzv] %/ 20e-3
 
 axd = diff(accScaled(:,1));
 ayd = diff(accScaled(:,2));
@@ -38,13 +38,13 @@ gyd = diff(gyrScaled(:,2));
 gzd = diff(gyrScaled(:,3));
 
 Ts = 5e-3;
-qax = var(axd)/Ts;
-qay = var(ayd)/Ts;
-qaz = var(azd)/Ts;
-
-qgx = var(gxd)/Ts;
-qgy = var(gyd)/Ts;
-qgz = var(gzd)/Ts;
+% qax = var(axd)/Ts;
+% qay = var(ayd)/Ts;
+% qaz = var(azd)/Ts;
+% 
+% qgx = var(gxd)/Ts;
+% qgy = var(gyd)/Ts;
+% qgz = var(gzd)/Ts;
 
 etaMeans = [];
 dispStrings = {"Accelx: ", "Accely: ", "Accelz: ", "Gyrox: ", "Gyroy: ", "Gyroz: "};
