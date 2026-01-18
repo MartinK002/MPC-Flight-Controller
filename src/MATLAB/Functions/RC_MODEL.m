@@ -1,4 +1,4 @@
-function dx = RC_MODEL(U,X)
+function dx = RC_MODEL(U, X, wind)
 %RC_MODEL(u,y) - ODE za simulaciju dinamike RC letjelice
 
 % VARIJABLE STANJA: položaj u NED koordinatnom sustavu: x, y, z (NORTH, EAST, DOWN)
@@ -6,7 +6,6 @@ function dx = RC_MODEL(U,X)
 %                   kutne brzine u osima tromosti: p, q, r
 %                   eulerovi kutevi: phi, theta, psi
 %                   otkloni kormila: dl, dm, dn, dT
-
 
 % ZA DORADITI: -dodati fizikalne parametre u formule za koeficijente momenata i sila*
 %              -izračunati normalizirani položaj težišta h_mbar***
@@ -29,9 +28,9 @@ y_pos = X(2);
 z_pos = X(3);
 
 % Linearne brzine u body sustavu
-u = X(4);
-v = X(5);
-w = X(6);
+ub = X(4);
+vb = X(5);
+wb = X(6);
 
 % Kutne brzine u body sustavu
 p = X(7);
@@ -54,6 +53,10 @@ dl_cmd = U(1); % aileron  +-8 deg
 dm_cmd = U(2); % elevator +-20 deg
 dn_cmd = U(3); % rudder   +-30 deg **updateaj Kf u jednom momentu
 dT_cmd = U(4); % gas
+
+% Vjetar
+w_n = wind(1);
+w_e = wind(2);
 
 %% Actuator lag implementation
 
@@ -116,6 +119,14 @@ R_b2NED = R_NED2b';                   % rotacija iz body u NED
 %% Momenti, sile (aerodinamičke i pogonske)
 
 % bezdimenzijski parametri, koeficijenti nelinearnosti
+% uključivanje vjetra u dinamiku
+w_body = R_NED2b * [w_n; w_e; 0];
+vel_corrected = [ub; vb; wb] - w_body;
+
+u = vel_corrected(1);
+v = vel_corrected(2);
+w = vel_corrected(3);
+
 Va = sqrt(u^2+v^2+w^2);
 alfa = atan2(w,u);      % napadni kut
 beta = asin(v/Va);   % kut klizanja
@@ -123,7 +134,7 @@ Q = 0.5*rho*Va^2;         % dinamički tlak
 
 % vektori linearne i kutne brzine
 omega_b = [p;q;r];
-v_b = [u;v;w];
+v_b = [ub;vb;wb];
 
 % bezdimenzijske kutne brzine
 p_star = p/(Va/b);
@@ -182,6 +193,8 @@ g_NED = [0; 0; g];
 g_b = R_NED2b * g_NED;  % rotacija g iz NED u osi aviona
 
 R = F_A + F_T;          % rezultantna sila (zbroj aero i sile propelera)
+global R_spec
+R_spec = 1/m * R;
 
 L = Q * S_ref * C_l * b;
 M = Q * S_ref * C_m * c_Aw;
@@ -218,5 +231,3 @@ s_dot = R_stav * omega_b;
 %% Konačni vektor derivacija
 dx = [rdot; v_bdot; omega_bdot; s_dot; d_dot];
 end
-
-% -0.0303 - 0.5235*-2*d2r - 0.9693*dm = 0
