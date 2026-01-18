@@ -6,8 +6,8 @@ p_d = x(3);
 h = -p_d; % converting NED z position to altitude above reference
 
 %% Noise
-stddev_baro = sqrt(571.6784);
-noise_baro = sqrt(Ts)*stddev_baro * randn();
+stddev_baro = sqrt(11.4336);
+noise_baro = stddev_baro * randn();
 
 %% Constatns
 p_0 = 1e5;

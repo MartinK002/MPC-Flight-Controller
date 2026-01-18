@@ -1,27 +1,19 @@
+Fs = 500;
+L = length(t_ekf);
 
+dt = 1/Fs;
+tau = 1e-2;
+alpha = dt / (tau + dt);
+Y = fft(theta_est);
+semilogx(Fs/L*(0:L-1),abs(Y),"LineWidth",3)
 
-eps = 1e-5; % more reasonable
-n = length(x_hat(:,12960));
-jacob = zeros(3, n);
-
-x0 = x_hat(:,12960);
-
-for i = 1:n
-    dx = zeros(n,1);
-    dx(i) = eps;
-
-    x_plus = x0 + dx;
-    x_minus = x0 - dx;
-
-    % if this is a quaternion element, renormalize
-    x_plus(13:16) = x_plus(13:16) / norm(x_plus(13:16));
-    x_minus(13:16) = x_minus(13:16) / norm(x_minus(13:16));
-
-    f_plus = EKF_measurement_model(x_plus, EKFSensorCall.MAGNETOMETER);
-    f_minus = EKF_measurement_model(x_minus, EKFSensorCall.MAGNETOMETER);
-
-    jacob(:, i) = (f_plus - f_minus) / (2 * eps);
+theta_filt = theta_est(1);
+for i = 1:length(theta_est)
+    theta_filt = theta_filt + alpha*(theta_est(i) - theta_filt);
+    theta_plot(i) = theta_filt;
 end
-
-h_magJacobian(x_hat(:,12960)')' 
-jacob'
+plot(t_ekf, theta_est, 'k');
+hold on
+plot(t_ekf, theta_plot, '--r');
+grid on
+hold off

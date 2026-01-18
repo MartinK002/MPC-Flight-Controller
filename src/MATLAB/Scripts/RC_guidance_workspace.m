@@ -136,7 +136,7 @@ for i = 1:length(t_sim)+1
         R_b2NED = R_NED2b';
 
         V = R_b2NED * x_sampled(4:6);   % velocity in NED
-        [out, p_goal] = L1_guidance(x_sampled(1:3), V);   % running L1 guidance algorithm
+        [out, p_goal] = L1_guidance_aug(x_sampled(1:3), V);   % running L1 guidance algorithm
         % u = MPC_Controller_w_actuator_dyn(x_sampled, u, p_ref, Td);    % calculating MPC control
         [u, debugout] = Cascade_Controller(out(1), out(2), out(3), x_sampled, V); % running cascade loops
         sample_timer = 0;   % resetting sample timer

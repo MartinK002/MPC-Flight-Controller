@@ -2,25 +2,28 @@ magData = readmatrix('../../../signals/AK09916 log.txt');
 magData = magData./1000;
 Ts = 20e-3;
 
+% Normalize mag vector
 for i = 1:size(magData, 1)
     magData(i, :) = magData(i, :)/ norm(magData(i, :));
 end
 
+% Direct covariance matrix calculation
 meanVect = mean(magData)';
 sum = 0;
 for i = 1:size(magData, 1)
     sum = sum + ( (magData(i, :)' - meanVect)*(magData(i, :)' - meanVect)' );
 end
 
-R = 1 / (i - 1) * sum / Ts
+R = 1 / (i - 1) * sum
 
+% Just means and diagonal elements of R
 magXmean = mean(magData(:,1));
 magYmean = mean(magData(:,2));
 magZmean = mean(magData(:,3));
 
-magXvar = var(magData(:,1) - magXmean)/ Ts 
-magYvar = var(magData(:,2) - magYmean)/ Ts 
-magZvar = var(magData(:,3) - magZmean)/ Ts 
+magXvar = var(magData(:,1) - magXmean)
+magYvar = var(magData(:,2) - magYmean)
+magZvar = var(magData(:,3) - magZmean) 
 
 
 figure(1)

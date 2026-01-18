@@ -15,7 +15,7 @@ rho = 1.225;
 
 %% Noise
 stddev_pitot = 6894.7572932 * 0.25e-2 / 2;  % pressure error +/-0.25% of 1 psi span as per datasheet, taken to mean 95% confidence
-noise_pitot =  sqrt(Ts)*stddev_pitot * randn();
+noise_pitot =  stddev_pitot * randn();
 
 %% Simulating measurement
 R_NED2b = rotmat_NED_2_body(phi, theta, psi);
