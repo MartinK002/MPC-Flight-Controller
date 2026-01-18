@@ -48,6 +48,7 @@ Ts = 5e-3;
 
 etaMeans = [];
 dispStrings = {"Accelx: ", "Accely: ", "Accelz: ", "Gyrox: ", "Gyroy: ", "Gyroz: "};
+titleStrings = {"$\dot{b_{ax}}$", "$\dot{b_{ay}}$", "$\dot{b_{az}}$", "$\dot{b_{gx}}$", "$\dot{b_{gy}}$", "$\dot{b_{gz}}$"}
 figure(3)
 M_gyr = 4;
 M_acc = 2;
@@ -58,6 +59,7 @@ for i = 1:6
     M_sec = 10;              % smoothing window in seconds, tune (2s is a reasonable start)
     M = max(3, round(M_sec*fs)); 
     smoothRawNoBias = movmean(raw, M, 'Endpoints','shrink');
+    %smoothRawNoBias = sgolayfilt(raw, 3, 101);
     % [var_eta, Qc, Qb, eta] = estimate_bias_raw(raw, Ts);
     increments = diff(smoothRawNoBias);
     eta = increments/Ts;
@@ -70,6 +72,7 @@ for i = 1:6
     fprintf('Qb = %.3e (units^2)\n', Qb);
     subplot(230+i)
     histogram(eta);
+    title(titleStrings{i}, 'Interpreter', 'latex', 'FontSize', 20)
     etaMeans(i) = mean(eta);
 end
 etaMeans

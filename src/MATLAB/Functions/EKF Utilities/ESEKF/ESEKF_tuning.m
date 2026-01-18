@@ -4,6 +4,8 @@
 clear all
 close all
 load('EKF_data.mat')
+fontSize = 15;
+lineWidth = 1.5;
 %t_sim = Tsim;
 %i = length(t_sim);
 %simstep = 1e-3;
@@ -41,42 +43,9 @@ b_a0 = [-0.2987; -0.2871; 0.1841];
 b_g0 = [-0.0002; 0.0244; 0.0035];
 x_hat0 = [p0; v0; b_a0; b_g0;  quat0; wind(:, 1)];
 
-%% Sampling frequencies of sensors
-f_GPS = 5;
-f_baro = 20;
-f_pitot = 20;
-f_mag = 100;
-
-T_GPS = 1/f_GPS;
-T_baro = 1/f_baro;
-T_pitot = 1/f_pitot;
-T_mag = 1/f_mag;
-
-EKF_dt = 1/500;
-t_ekf = t_sim(1):EKF_dt:t_sim(length(x_pos));
-
 %% Setting up EKF matrices
-% varVec_pos = zeros(3,1);    % δp process noise
-% varVec_vel = [0.2379; 0.2219; 0.2240]; % δv process noise = var(accelerometer)
-% varVec_ba = [6.9260e-04; 6.6903e-04; 6.7290e-04].^2; % δb_a process noise = var(b_a)
-% varVec_bg = [2.6952e-04; 2.9545e-04; 3.5468e-04].^2; % δb_g process noise = var(b_g)
-% varVec_quat = [0.0299; 0.0354; 0.0545]; % δθ process noise = var(gyroscope)
-% varVec_wind = [0.5^2; 0.5^2];   % no wind in sim for now
-% 
-% Qc = diag([varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind]);
-% Q = ESEKF_get_discrete_variance({varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_wind}, EKF_dt);
-% 
-% R_GPS = T_GPS*diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
-% R_baro = T_baro*diag(23.9098^2);
-% R_pitot = 50*T_pitot*diag([8.6184^2]);
-% R_mag = T_mag * [0.0073 0.0025 0.0016;
-%     0.0025 0.0054 -0.0039;
-%     0.0016 -0.0039 0.0046];
-% 
-% P_prev = 0*eye(17);
-
 EKF_Setup;
-
+t_ekf = t_sim(1):EKF_dt:t_sim(length(x_pos));
 %% Preallocating
 sample_time_GPS = 0;
 sample_time_baro = 0;
@@ -224,50 +193,50 @@ figure(1)
 subplot(231)
 plot(t_ekf, p_est(1, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), x_pos, '--k');
-legend('p_N estimated', 'p_N true')
-xlabel('t [s]')
-ylabel('p_N [m]')
+legend('p_N estimated', 'p_N true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('p_N [m]','FontSize', fontSize)
 grid on
 
 subplot(232)
 plot(t_ekf, p_est(2, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), y_pos, '--k');
-legend('p_E estimated', 'p_E true')
-xlabel('t [s]')
-ylabel('p_E [m]')
+legend('p_E estimated', 'p_E true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('p_E [m]','FontSize', fontSize)
 grid on
 
 subplot(233)
 plot(t_ekf, p_est(3, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), z_pos, '--k');
-legend('p_D estimated', 'p_D true')
-xlabel('t [s]')
-ylabel('p_D [m]')
+legend('p_D estimated', 'p_D true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('p_D [m]','FontSize', fontSize)
 grid on
 
 % Velocity
 subplot(234)
 plot(t_ekf, v_est(1, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), v_N, '--k');
-legend('v_N estimated', 'v_N true')
-xlabel('t [s]')
-ylabel('v_N [m/s]')
+legend('v_N estimated', 'v_N true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('v_N [m/s]','FontSize', fontSize)
 grid on
 
 subplot(235)
 plot(t_ekf, v_est(2, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), v_E, '--k');
-legend('v_E estimated', 'v_E true')
-xlabel('t [s]')
-ylabel('v_E [m]')
+legend('v_E estimated', 'v_E true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('v_E [m]','FontSize', fontSize)
 grid on
 
 subplot(236)
 plot(t_ekf, v_est(3, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), v_D, '--k');
-legend('v_D estimated', 'v_D true')
-xlabel('t [s]')
-ylabel('v_D [m]')
+legend('v_D estimated', 'v_D true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('v_D [m]','FontSize', fontSize)
 grid on
 
 %% Plotting orientation
@@ -275,25 +244,25 @@ figure(2)
 subplot(131)
 plot(t_ekf, rad2deg(phi_est), 'r'); hold on
 plot(t_sim(1:length(x_pos)), rad2deg(phi), '--k');
-legend('phi estimated', 'phi true')
-xlabel('t [s]')
-ylabel('phi [rad]')
+legend('\phi estimated', '\phi true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('\phi [°]','FontSize', fontSize)
 grid on
 
 subplot(132)
 plot(t_ekf, rad2deg(theta_est), 'r'); hold on
 plot(t_sim(1:length(x_pos)), rad2deg(theta), '--k');
-legend('theta estimated', 'theta true')
-xlabel('t [s]')
-ylabel('theta [rad]')
+legend('\theta estimated', '\theta true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('\theta [°]','FontSize', fontSize)
 grid on
 
 subplot(133)
 plot(t_ekf, rad2deg(psi_est), 'r'); hold on
 plot(t_sim(1:length(x_pos)), rad2deg(psi), '--k');
-legend('psi estimated', 'psi true')
-xlabel('t [s]')
-ylabel('psi [rad]')
+legend('\psi estimated', '\psi true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('\psi [°]','FontSize', fontSize)
 grid on
 
 %% Plotting biases
@@ -303,50 +272,50 @@ figure(3)
 subplot(231)
 plot(t_ekf, b_aest(1, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), b_a(1, 1:lenSim), '--k');
-legend('b_{ax}', 'b_{ax} true')
-xlabel('t [s]')
-ylabel('b_{ax}')
+legend('b_{ax}', 'b_{ax} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('b_{ax} [m/s^2]','FontSize', fontSize)
 grid on
 
 subplot(232)
 plot(t_ekf, b_aest(2, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), b_a(2, 1:lenSim), '--k');
-legend('b_{ay}', 'b_{ay} true')
-xlabel('t [s]')
-ylabel('b_{ay}')
+legend('b_{ay}', 'b_{ay} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('b_{ay} [m/s^2]','FontSize', fontSize)
 grid on
 
 subplot(233)
 plot(t_ekf, b_aest(3, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), b_a(3, 1:lenSim), '--k');
-legend('b_{az}', 'b_{az} true')
-xlabel('t [s]')
-ylabel('b_{az}')
+legend('b_{az}', 'b_{az} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('b_{az} [m/s^2]','FontSize', fontSize)
 grid on
 
 % Gyro bias
 subplot(234)
 plot(t_ekf, b_gest(1, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), b_g(1, 1:lenSim), '--k');
-legend('b_{gx}', 'b_{gx} true')
-xlabel('t [s]')
-ylabel('b_{gx}')
+legend('b_{gx}', 'b_{gx} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('b_{gx} [rad/s]','FontSize', fontSize)
 grid on
 
 subplot(235)
 plot(t_ekf, b_gest(2, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), b_g(2, 1:lenSim), '--k');
-legend('b_{gy}', 'b_{gy} true')
-xlabel('t [s]')
-ylabel('b_{gy}')
+legend('b_{gy}', 'b_{gy} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('b_{gy} [rad/s]','FontSize', fontSize)
 grid on
 
 subplot(236)
 plot(t_ekf, b_gest(3, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), b_g(3, 1:lenSim), '--k');
-legend('b_{gz}', 'b_{gz} true')
-xlabel('t [s]')
-ylabel('b_{gz}')
+legend('b_{gz}', 'b_{gz} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('b_{gz} [rad/s]','FontSize', fontSize)
 grid on
 
 %% Plotting wind
@@ -354,31 +323,139 @@ figure(4)
 subplot(121)
 plot(t_ekf, w_est(1, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), wind(1, 1:lenSim), '--k');
-legend('w_{N}', 'w_{N} true')
-xlabel('t [s]')
-ylabel('w_{N}')
+legend('w_{N}', 'w_{N} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('w_{N} [m/s]','FontSize', fontSize)
 grid on
 
 subplot(122)
 plot(t_ekf, w_est(2, :), 'r'); hold on
 plot(t_sim(1:length(x_pos)), wind(2, 1:lenSim), '--k');
-legend('w_{E}', 'w_{E} true')
-xlabel('t [s]')
-ylabel('w_{E}')
+legend('w_{E}', 'w_{E} true','FontSize', fontSize)
+xlabel('t [s]','FontSize', fontSize)
+ylabel('w_{E} [m/s','FontSize', fontSize)
 grid on
 
-figure(5)
-plot(t_ekf, trace_P(1:length(t_ekf)))
-xlabel('t [s]')
-ylabel('trace(P)')
-grid on
-
-% phi = deg2rad(12);
-% theta = deg2rad(-5);
-% psi = deg2rad(82);
-%
-% R_NED2b = rotmat_NED_2_body(phi, theta, psi);
-% q = rotm2quat(R_NED2b')'
-%
-% rad2deg(quat2eul(q'))
-
+% % Plotting position
+% figure(1)
+% subplot(231)
+% plot(t_ekf, p_est(1, :) - x_pos(1:EKF_dt/simstep:lenSim), 'r')
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{p_N} [m]','FontSize', fontSize)
+% grid on
+% 
+% subplot(232)
+% plot(t_ekf, p_est(2, :) - y_pos(1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{p_E} [m]','FontSize', fontSize)
+% grid on
+% 
+% subplot(233)
+% plot(t_ekf, p_est(3, :) - z_pos(1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{p_D} [m]','FontSize', fontSize)
+% grid on
+% 
+% % Velocity
+% subplot(234)
+% plot(t_ekf, v_est(1, :) - v_N(1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{v_N} [m/s]','FontSize', fontSize)
+% grid on
+% 
+% subplot(235)
+% plot(t_ekf, v_est(2, :) - v_E(1:EKF_dt/simstep:lenSim), 'r'); hold on
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{v_E} [m]','FontSize', fontSize)
+% grid on
+% 
+% subplot(236)
+% plot(t_ekf, v_est(3, :) - v_D(1:EKF_dt/simstep:lenSim), 'r'); hold on
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{v_D} [m]','FontSize', fontSize)
+% grid on
+% 
+% %% Plotting orientation
+% figure(2)
+% subplot(131)
+% plot(t_ekf, rad2deg(phi_est) - rad2deg(phi(1:EKF_dt/simstep:lenSim)), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{\phi} [°]','FontSize', fontSize)
+% grid on
+% 
+% subplot(132)
+% plot(t_ekf, rad2deg(theta_est) - rad2deg(theta(1:EKF_dt/simstep:lenSim)), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{\theta} [°]','FontSize', fontSize)
+% grid on
+% 
+% subplot(133)
+% plot(t_ekf, rad2deg(psi_est) - rad2deg(psi(1:EKF_dt/simstep:lenSim)), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{\psi} [°]','FontSize', fontSize)
+% grid on
+% 
+% %% Plotting biases
+% 
+% % accel bias
+% figure(3)
+% subplot(231)
+% plot(t_ekf, b_aest(1, :) - b_a(1, 1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{b_{ax}} [m/s^2]','FontSize', fontSize)
+% grid on
+% 
+% subplot(232)
+% plot(t_ekf, b_aest(2, :) - b_a(2, 1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{b_{ay}} [m/s^2]','FontSize', fontSize)
+% grid on
+% 
+% subplot(233)
+% plot(t_ekf, b_aest(3, :) - b_a(3, 1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{b_{az}} [m/s^2]','FontSize', fontSize)
+% grid on
+% 
+% % Gyro bias
+% subplot(234)
+% plot(t_ekf, b_gest(1, :) - b_g(1, 1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{b_{gx}} [rad/s]','FontSize', fontSize)
+% grid on
+% 
+% subplot(235)
+% plot(t_ekf, b_gest(2, :) - b_a(2, 1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e{b_{gy}} [rad/s]','FontSize', fontSize)
+% grid on
+% 
+% subplot(236)
+% plot(t_ekf, b_gest(3, :) - b_a(3, 1:EKF_dt/simstep:lenSim), 'r');
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('e_{b_{gz}} [rad/s]','FontSize', fontSize)
+% grid on
+% 
+% %% Plotting wind
+% figure(4)
+% subplot(121)
+% plot(t_ekf, w_est(1, :), 'r'); hold on
+% plot(t_sim(1:length(x_pos)), wind(1, 1:lenSim), '--k');
+% legend('w_{N}', 'w_{N} true','FontSize', fontSize)
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('w_{N} [m/s]','FontSize', fontSize)
+% grid on
+% 
+% subplot(122)
+% plot(t_ekf, w_est(2, :), 'r'); hold on
+% plot(t_sim(1:length(x_pos)), wind(2, 1:lenSim), '--k');
+% legend('w_{E}', 'w_{E} true','FontSize', fontSize)
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('w_{E} [m/s','FontSize', fontSize)
+% grid on
+% 
+% figure(5)
+% plot(t_ekf, trace_P(1:length(t_ekf)))
+% xlabel('t [s]','FontSize', fontSize)
+% ylabel('trace(P)','FontSize', fontSize)
+% grid on
