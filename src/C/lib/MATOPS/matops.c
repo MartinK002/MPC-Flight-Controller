@@ -116,3 +116,64 @@ mat_op_err_enum cross_product(
 
     return MATH_ERR_OK;
 }
+
+// Euclidian norm
+mat_op_err_enum norm2(
+        const float *A,
+        float *result,
+        size_t rowsA)
+{
+
+    if(!A) 
+        return MATH_ERR_NULL_PTR;
+
+    if(rowsA == 0) 
+        return MATH_ERR_BAD_DIM;
+
+
+    float acc = 0.0f;
+    for (size_t i = 0; i < rowsA; i++)
+    {
+        acc += A[i]*A[i];
+    }
+
+    *result = sqrtf(acc);
+
+    return MATH_ERR_OK;
+}
+
+// vector normalization
+mat_op_err_enum norm_vec(
+            const float *A,
+            float *result,
+            size_t rowsA,
+            size_t rowsRes)
+{
+    if(!A || !result) 
+        return MATH_ERR_NULL_PTR;
+
+    if(rowsA == 0 || rowsRes == 0) 
+        return MATH_ERR_BAD_DIM;
+    
+    if(rowsA != rowsRes)
+        return MATH_ERR_DIM_MISMATCH;
+
+    float normVal; 
+    mat_op_err_enum callback = norm2(A, &normVal, rowsA);
+
+    if (callback != MATH_ERR_OK)
+        return callback;
+    
+    if (normVal == 0)
+        return MATH_ERR_ZERO_NORM;
+    
+    // Normalize element-wise
+    float normReciprocal = 1.0f / normVal;
+    for (size_t i = 0; i < rowsA; i++)
+    {
+        result[i] = A[i] * normReciprocal;
+    }
+
+    return MATH_ERR_OK;
+}
+

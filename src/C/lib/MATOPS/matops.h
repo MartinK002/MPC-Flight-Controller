@@ -36,6 +36,7 @@ typedef enum
     MATH_ERR_DIM_MISMATCH = 2,  // matmul dimension mismatch
     MATH_ERR_INPLACE_NOT_SUPPORTED = 3,     // does not support A = A*B and similar for matrix ops
     MATH_ERR_CROSS_DIM_MISMATCH = 4,        // cross product vectors not 3x1
+    MATH_ERR_ZERO_NORM = 5,
 } mat_op_err_enum;
 
 // ***END ENUMERATORS***
@@ -52,11 +53,13 @@ mat_op_err_enum mat_addsub(const float *A,
              int sign);
 
 // Matrix multiplication
-mat_op_err_enum mat_mul(const float *A, 
+mat_op_err_enum mat_mul(
+             const float *A, 
              const float *B, 
              float *C, 
              size_t rowsA, 
              size_t columnsA,
+             size_t rowsB,
              size_t columnsB);
 
 // Dot product
@@ -72,6 +75,23 @@ mat_op_err_enum cross_product(
              const float *A, 
              const float *B, 
              float *C);
+
+mat_op_err_enum norm2(
+        const float *A,
+        float *result,
+        size_t rowsA);
+
+mat_op_err_enum norm_vec(
+            const float *A,
+            float *result,
+            size_t rowsA,
+            size_t rowsRes);
+
+mat_op_err_enum mat_transpose(const float *A,
+            float *result,
+            size_t rowsA,
+            size_t rowsRes);
+
 // ***FUNCTION DECLARATIONS END***
 
 #endif
