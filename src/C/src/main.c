@@ -18,16 +18,16 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+
+/* Private includes ----------------------------------------------------------*/
+/* USER CODE BEGIN Includes */
 #include "usb_device.h"
 #include "usbd_cdc_if.h"
 #include "SPI_suite.h"
 #include "ICM_suite.h"
 #include "I2C_suite.h"
 #include "BMP390_suite.h"
-
-/* Private includes ----------------------------------------------------------*/
-/* USER CODE BEGIN Includes */
-
+#include "matops.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -100,7 +100,6 @@ int main(void)
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
   uint8_t whoami = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_2);
-  float mag[3];
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -108,17 +107,7 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-    ICM_read_mag(mag);
-
-    int32_t magX = (int32_t)(mag[0] * 1000);
-    int32_t magY = (int32_t)(mag[1] * 1000);
-    int32_t magZ = (int32_t)(mag[2] * 1000);
-
-    char buf[100];
-    int len = snprintf(buf, sizeof(buf), "%ld %ld %ld\r\n", magX, magY, magZ);
-    CDC_Transmit_FS((uint8_t*)buf, len);
-
-    HAL_Delay(20);
+    
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */

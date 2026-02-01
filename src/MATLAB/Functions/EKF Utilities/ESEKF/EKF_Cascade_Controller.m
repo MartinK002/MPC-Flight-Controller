@@ -145,9 +145,9 @@ phidot_des = Kp_phidot * phi_err;
 psidot_des = g / v * tan(phi_des) * cos(theta_des);
 
 eulerRateVec = [phidot_des; thetadot_des; psidot_des];
-Jacobian_NED2b = [1     0            -sin(theta_des);
-    0 cos(phi_des) sin(phi_des)*cos(theta_des);
-    0 -sin(phi_des) cos(phi_des)*cos(theta_des)];
+Jacobian_NED2b = [1     0            -sin(theta);
+    0 cos(phi) sin(phi)*cos(theta);
+    0 -sin(phi) cos(phi)*cos(theta)];
 
 omega_b_des = Jacobian_NED2b * eulerRateVec;
 

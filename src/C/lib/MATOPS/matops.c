@@ -1,7 +1,7 @@
 #include <matops.h>
 
 
-// Matrix add/subtract definition
+// Matrix add/subtract
 mat_op_err_enum mat_addsub(
              const float *A, 
              const float *B, 
@@ -29,7 +29,7 @@ mat_op_err_enum mat_addsub(
 }
 
 
-// Matrix multiplication definition
+// Matrix multiplication
 mat_op_err_enum mat_mul(
              const float *A, 
              const float *B, 
@@ -70,6 +70,7 @@ mat_op_err_enum mat_mul(
     return MATH_ERR_OK;
 }
 
+// Dot product of vectors
 mat_op_err_enum dot_prod(
              const float *A, 
              const float *B, 
@@ -100,8 +101,8 @@ mat_op_err_enum dot_prod(
     return MATH_ERR_OK;
 }
 
-// Cross product
-mat_op_err_enum cross_product(
+// Cross product of vectors
+mat_op_err_enum cross_prod(
              const float *A, 
              const float *B, 
              float *C)
@@ -117,7 +118,7 @@ mat_op_err_enum cross_product(
     return MATH_ERR_OK;
 }
 
-// Euclidian norm
+// Euclidian norm of vector
 mat_op_err_enum norm2(
         const float *A,
         float *result,
@@ -142,7 +143,7 @@ mat_op_err_enum norm2(
     return MATH_ERR_OK;
 }
 
-// vector normalization
+// Vector normalization
 mat_op_err_enum norm_vec(
             const float *A,
             float *result,
@@ -173,6 +174,112 @@ mat_op_err_enum norm_vec(
     {
         result[i] = A[i] * normReciprocal;
     }
+
+    return MATH_ERR_OK;
+}
+
+// Matrix transposition
+mat_op_err_enum mat_transpose(const float *A,
+            float *result,
+            size_t rowsA,
+            size_t columnsA)
+{
+    if (!A || !result)
+        return MATH_ERR_NULL_PTR;
+
+    if (rowsA == 0 || columnsA == 0)
+        return MATH_ERR_BAD_DIM;
+
+    for (size_t r = 0; r < rowsA; r++)
+    {
+        for (size_t c = 0; c < columnsA; c++)
+        {
+            // result matrix is now columnsA x rowsA
+            result[IDX(c, r, rowsA)] = A[IDX(r, c, columnsA)];
+        }
+    }
+
+    return MATH_ERR_OK;
+}
+
+
+// Cholesky decomposition
+/*NOTE: A must be symmetric, positive definite*/
+mat_op_err_enum cholesky(
+            const float *A,
+            float *L,
+            size_t dimA)
+{
+
+    if (!A || !L)
+        return MATH_ERR_NULL_PTR;
+
+    if (dimA == 0)
+        return MATH_ERR_BAD_DIM;
+
+
+    for (size_t i = 0; i < dimA*dimA; i++)
+        L[i] = 0.0f;
+    
+    
+    for (size_t r = 0; r < dimA; r++)
+    {
+        for (size_t c = 0; c <= r; c++)
+        {
+          float sum = A[IDX(r, c, dimA)];
+
+          for (size_t k = 0; k < c; k++)
+            sum -= L[IDX(r, k, dimA)] * L[IDX(c, k, dimA)];
+
+          if (r == c)
+          {
+            if(sum <= 0.0f)
+                return MATH_ERR_NOT_POS_DEF;
+            
+            L[IDX(r, c, dimA)] = sqrtf(sum);
+          }
+          else
+          {
+            L[IDX(r, c, dimA)] = sum / L[IDX(c, c, dimA)];
+          }
+        }   
+    }
+    
+    return MATH_ERR_OK;
+
+}
+
+// quat to euler angles
+mat_op_err_enum quat_to_eul(
+    const float *q,   
+    float *phi,       
+    float *theta,     
+    float *psi) 
+{
+    if (!q || !phi || !theta || !psi)
+        return MATH_ERR_NULL_PTR;
+
+    float q0 = q[0];
+    float q1 = q[1];
+    float q2 = q[2];
+    float q3 = q[3];
+
+    // roll
+    *phi = atan2f(
+        2.0f * (q0*q1 + q2*q3),
+        1.0f - 2.0f * (q1*q1 + q2*q2)
+    );
+
+    // pitch
+    float s = 2.0f * (q0*q2 - q3*q1);
+    s = fmaxf(-1.0f, fminf(1.0f, s));   // clamp
+    *theta = atan2f(2*(q0*q2 - q3*q1), sqrtf(1 - s*s));
+
+    // yaw
+    *psi = atan2f(
+        2.0f * (q0*q3 + q1*q2),
+        1.0f - 2.0f * (q2*q2 + q3*q3)
+    );
 
     return MATH_ERR_OK;
 }

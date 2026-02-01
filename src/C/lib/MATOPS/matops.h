@@ -15,6 +15,7 @@
 // ***INCLUSIONS***
 #include <stdint.h>
 #include <stddef.h>
+#include <math.h>
 // ***END INCLUSIONS***
 
 // ***DEFINITIONS AND MACROS***
@@ -22,6 +23,8 @@
 // Macro for converting from row-column indexing to row only indexing
 #define IDX(r, c, cols) ((r) * (cols) + (c))
 
+#define MAT_OPS_EPSILON 1e-6f
+#define MAT_OPS_PI 3.14150f
 // ***END DEFINITIONS AND MACROS***
 
 
@@ -30,13 +33,13 @@
 // Error feedback enumerator
 typedef enum
 {
-    MATH_ERR_OK = 0,        // all good
-    MATH_ERR_NULL_PTR = -1,     // null pointer to array passed into function
-    MATH_ERR_BAD_DIM = 1,       // zero dimension array passed into function
-    MATH_ERR_DIM_MISMATCH = 2,  // matmul dimension mismatch
+    MATH_ERR_OK = 0,                        // all good
+    MATH_ERR_NULL_PTR = -1,                 // null pointer to array passed into function
+    MATH_ERR_BAD_DIM = 1,                   // zero dimension array passed into function
+    MATH_ERR_DIM_MISMATCH = 2,              // matmul dimension mismatch
     MATH_ERR_INPLACE_NOT_SUPPORTED = 3,     // does not support A = A*B and similar for matrix ops
-    MATH_ERR_CROSS_DIM_MISMATCH = 4,        // cross product vectors not 3x1
-    MATH_ERR_ZERO_NORM = 5,
+    MATH_ERR_ZERO_NORM = 4,                 // normalization div by zero fallback
+    MATH_ERR_NOT_POS_DEF = 5,               // matrix not positive definite
 } mat_op_err_enum;
 
 // ***END ENUMERATORS***
@@ -71,7 +74,7 @@ mat_op_err_enum dot_prod(
              size_t rowsB);
 
 // Cross product
-mat_op_err_enum cross_product(
+mat_op_err_enum cross_prod(
              const float *A, 
              const float *B, 
              float *C);
@@ -92,6 +95,15 @@ mat_op_err_enum mat_transpose(const float *A,
             size_t rowsA,
             size_t rowsRes);
 
+mat_op_err_enum cholesky(
+            const float *A,
+            float *L,
+            size_t dimA);
+
+mat_op_err_enum quat_to_eul(const float *quat, 
+                            float *phi, 
+                            float *theta, 
+                            float *psi);
 // ***FUNCTION DECLARATIONS END***
 
 #endif
