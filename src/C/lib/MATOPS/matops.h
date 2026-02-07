@@ -16,6 +16,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <math.h>
+
 // ***END INCLUSIONS***
 
 // ***DEFINITIONS AND MACROS***
@@ -24,7 +25,7 @@
 #define IDX(r, c, cols) ((r) * (cols) + (c))
 
 #define MAT_OPS_EPSILON 1e-6f
-#define MAT_OPS_PI 3.14150f
+#define MAT_OPS_PI 3.14159f
 // ***END DEFINITIONS AND MACROS***
 
 
@@ -104,6 +105,13 @@ mat_op_err_enum quat_to_eul(const float *quat,
                             float *phi, 
                             float *theta, 
                             float *psi);
+
+mat_op_err_enum mat_scale(const float *A, 
+                          const float scale, 
+                          float *res, 
+                          size_t rows,
+                          size_t columns);
+
 // ***FUNCTION DECLARATIONS END***
 
 #endif

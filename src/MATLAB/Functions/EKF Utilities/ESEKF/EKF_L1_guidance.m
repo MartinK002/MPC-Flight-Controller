@@ -145,8 +145,9 @@ elseif (isequal(currentSegment.mode, 'arcTransition'))
 
     % Minimum radius check
     d = C - p;
-    if((L1 > R) && (abs(norm(d) - R)<= L1))
-        L1 = max(abs(d - R), L1);
+    crossTrackErr = norm(d) - R;
+    if((L1 > R) && (abs(crossTrackErr)<= L1))
+        L1 = max(abs(crossTrackErr), R);
         q_L = L1/v_G;
     end
     % == CALCULATING L1 DYNAMICS PARAMETERS ==
@@ -226,8 +227,9 @@ else
     L1 = q_L * v_G;
 
     d = C - p;
-    if((L1 > R) && (abs(norm(d) - R)<= L1))
-        L1 = max(abs(d - R), L1);
+    crossTrackErr = norm(d) - R;
+    if((L1 > R) && (abs(crossTrackErr)<= L1))
+        L1 = max(abs(crossTrackErr), R);
         q_L = L1/v_G;
     end
 

@@ -284,3 +284,37 @@ mat_op_err_enum quat_to_eul(
     return MATH_ERR_OK;
 }
 
+mat_op_err_enum mat_scale(const float *A, 
+                          const float scale, 
+                          float *res, 
+                          size_t rows,
+                          size_t columns)
+{
+
+    if (!A || !res)
+        return MATH_ERR_NULL_PTR;
+
+    if (rows == 0 || columns == 0)
+        return MATH_ERR_BAD_DIM;
+    
+
+    for (size_t r = 0; r < rows; r++)
+    {
+        for (size_t c = 0; c < columns; c++)
+        {
+            res[IDX(r, c, columns)] = scale * A[IDX(r, c, columns)];
+        }
+    }
+
+    return MATH_ERR_OK;
+}
+
+// wrap angle to pi
+static inline float wrap_to_pi(float angle)
+{
+    angle = fmodf(angle + (float)MAT_OPS_PI, 2.0f * (float)MAT_OPS_PI);
+    if (angle < 0.0f)
+        angle += 2.0f * (float)MAT_OPS_PI;
+    return angle - (float)MAT_OPS_PI;
+}
+
