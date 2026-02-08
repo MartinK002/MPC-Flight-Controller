@@ -74,6 +74,8 @@
 
 #define PREV_BEARING_DEINITIALIZE -1e9f
 
+// init type for autopilot error enum
+typedef uint32_t ap_err_t;
 
 // ***END DEFINITIONS AND MACROS***
 
@@ -84,11 +86,18 @@
 typedef enum
 {
     AP_ERR_OK = 0,                        // all good
-    AP_ERR_NULL_PTR = -1,                 // null pointer 
+    AP_ERR_NULL_PTR = 255,                // null pointer 
     AP_ERR_VEL_NORM = 1,                  // failed at velocity norm calculaton
     AP_ERR_QUAT_TO_EUL_CONVERSION = 2,    // failed at quaternion to euler angle conversion
     AP_ERR_ANGULAR_RATE = 3,              // failed at angular rate transformation
     AP_ERR_GUIDANCE_END_REQUEST = 4,      // last segment flown, guidance to terminate
+    AP_ERR_MATMUL = 5,                    // error with matrix multiplication
+    AP_ERR_MATADDSUB = 6,                 // error with matrix addition/subtraction
+    AP_ERR_NORM = 7,                      // error with norm computation
+    AP_ERR_MATSCALE = 8,                  // error with matrix scaling
+    AP_ERR_NORMVEC = 9,                   // error with vector normalization
+    AP_ERR_DOTPRODUCT = 10,               // error with dot product
+    AP_ERR_BAD_SEGMENT_LABEL = 11,        // bad segment label (not in l1_segment_mode enum)
 } ap_suite_err_enum;
 
 typedef enum
@@ -128,7 +137,7 @@ static inline float clampf(float x,
                            float hi);
 
 // PI controller cascade SWC
-ap_suite_err_enum cascade_controller(
+ap_err_t cascade_controller(
                 const float phiDes, 
                 const float velDes, 
                 const float zDes, 
@@ -138,7 +147,7 @@ ap_suite_err_enum cascade_controller(
 
 
 // L1 guidance SWC
-ap_suite_err_enum L1_guidance(
+ap_err_t L1_guidance(
                 const float *posVect,
                 const float *velVect,
                 const wp_segment *segments,

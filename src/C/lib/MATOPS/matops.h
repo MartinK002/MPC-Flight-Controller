@@ -35,7 +35,7 @@
 typedef enum
 {
     MATH_ERR_OK = 0,                        // all good
-    MATH_ERR_NULL_PTR = -1,                 // null pointer to array passed into function
+    MATH_ERR_NULL_PTR = 255,                // null pointer to array passed into function
     MATH_ERR_BAD_DIM = 1,                   // zero dimension array passed into function
     MATH_ERR_DIM_MISMATCH = 2,              // matmul dimension mismatch
     MATH_ERR_INPLACE_NOT_SUPPORTED = 3,     // does not support A = A*B and similar for matrix ops
