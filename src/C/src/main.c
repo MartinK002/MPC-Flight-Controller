@@ -28,6 +28,8 @@
 #include "I2C_suite.h"
 #include "BMP390_suite.h"
 #include "matops.h"
+#include "HIL.h"
+#include "autopilot_suite.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -47,7 +49,7 @@
 
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c1;
-
+UART_HandleTypeDef uart;
 SPI_HandleTypeDef hspi1;
 
 /* USER CODE BEGIN PV */
@@ -99,18 +101,86 @@ int main(void)
   MX_USB_DEVICE_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-  uint8_t whoami = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_2);
+  //uint8_t whoami = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+  char readyString[5] = {'R', 'E', 'A', 'D', 'Y'};
+  char startString[5] = {'S', 'T', 'A', 'R', 'T'};
+  uint8_t startBuff[5];
+  uint8_t EKFBuff[sizeof(hil_ekf_pkt_t)]; 
+  bool isReady = false;
+
+  hil_ekf_pkt_t ekfPkt;
+
+  wp_segment *segments;
+  float velDes;
+  float phiDes;
+  float zDes;
+  bool initialize = true;
+  size_t numSegments = 6;
+  size_t seq=0;
+
+  float stateVect[18];
+  float gyroRates[3];
+  float posVect[3];
+  float velVect[3];
+  float controlVect[4];
+  float phiDes, velDes, zDes;
+  
   while (1)
   {
-    /* USER CODE END WHILE */
     
-    /* USER CODE BEGIN 3 */
+    // Handshake
+    if(!isReady)
+    {
+      HAL_UART_Transmit(&uart, (uint8_t)readyString, sizeof(readyString), 100);
+      HAL_UART_Receive(&uart, startBuff, sizeof(startBuff), 100);
+      for(size_t i=0; i<5; i++)
+      {
+        if((char)startBuff[i] == startString[i]) isReady = true;
+        else
+        {
+          isReady = false;
+          break;
+        }
+      }
+    }
+
+    // Control loop after handshake passes
+    else
+    {
+      HAL_UART_Receive(&uart, EKFBuff, sizeof(EKFBuff), 100);
+      bool parseIsSuccessful = HIL_ParseEKF(EKFBuff, sizeof(EKFBuff), &ekfPkt);
+      if(parseIsSuccessful)
+      {
+
+        for(size_t i=0; i < 18; i++)
+        {
+          stateVect[i] = ekfPkt.payload[i];
+          if(i < 3)
+          {
+            posVect[i] = ekfPkt.payload[i];
+            velVect[i] = ekfPkt.payload[i+3];
+            gyroRates[i] = ekfPkt.payload[i+18];
+          }
+        }
+
+        ap_err_t l1err = L1_guidance(posVect, velVect, segments, numSegments, &phiDes, &velDes, &zDes, initialize);
+        ap_err_t ccerr = cascade_controller(phiDes, velDes, zDes, stateVect, gyroRates, controlVect, initialize);
+  
+        if(initialize)
+            initialize = false;
+        
+        // export control to MATLAB and increment counter
+        HIL_SendControl(&uart, seq, controlVect);
+        seq += 1;
+        
+      }
+    } 
   }
-  /* USER CODE END 3 */
+  
 }
 
 /**

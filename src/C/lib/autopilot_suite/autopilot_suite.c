@@ -43,7 +43,7 @@ ap_err_t cascade_controller(
                 float *controlVect,
                 const bool initialize)
 {
-    if (!stateVect || !gyroRates || !controlVect)
+    if (!phiDes || !velDes || !stateVect || !gyroRates || !controlVect)
         return EHS_MAKE_ERR(AP_SWC_CC_ID, AP_ERR_NULL_PTR, ERR_LOW_STAGE_NOT_APPLICABLE);
 
     

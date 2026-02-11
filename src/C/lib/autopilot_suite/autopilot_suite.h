@@ -143,7 +143,8 @@ ap_err_t cascade_controller(
                 const float zDes, 
                 const float *stateVect,
                 const float *gyroRates,
-                float controlVect);
+                float *controlVect,
+                const bool initialize);
 
 
 // L1 guidance SWC
@@ -151,8 +152,11 @@ ap_err_t L1_guidance(
                 const float *posVect,
                 const float *velVect,
                 const wp_segment *segments,
+                const size_t numSegments,
+                float *phiDes,
                 float *velDes,
-                float *phiDes);
+                float *zDes,
+                const bool initialize);
 // ***END FUNCTION DECLARATIONS***
 
 #endif
