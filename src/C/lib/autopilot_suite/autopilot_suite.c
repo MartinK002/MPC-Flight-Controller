@@ -1,5 +1,13 @@
 #include "autopilot_suite.h"
 
+// wrap angle to pi
+inline float wrap_to_pi(float angle)
+{
+    angle = fmodf(angle + (float)MAT_OPS_PI, 2.0f * (float)MAT_OPS_PI);
+    if (angle < 0.0f)
+        angle += 2.0f * (float)MAT_OPS_PI;
+    return angle - (float)MAT_OPS_PI;
+}
 
 static inline float clampf(float x, float lo, float hi)
 {
@@ -41,7 +49,7 @@ ap_err_t cascade_controller(
                 const float *stateVect,
                 const float *gyroRates,
                 float *controlVect,
-                const bool initialize)
+                bool initialize)
 {
     if (!phiDes || !velDes || !stateVect || !gyroRates || !controlVect)
         return EHS_MAKE_ERR(AP_SWC_CC_ID, AP_ERR_NULL_PTR, ERR_LOW_STAGE_NOT_APPLICABLE);
@@ -175,7 +183,7 @@ ap_err_t L1_guidance(
                 float *phiDes,
                 float *velDes,
                 float *zDes,
-                const bool initialize)
+                bool initialize)
 {
     mat_op_err_enum merr;
     if (!posVect || !velVect || !segments || !velDes || !phiDes || !zDes)
@@ -472,7 +480,7 @@ ap_err_t L1_guidance(
         float eNorm = smallnorm2(e);
         //merr = norm2(e, &eNorm, 2);
 
-        float phiTurns = 2 * MAT_OPS_PI * numTurns;
+        //float phiTurns = 2 * MAT_OPS_PI * numTurns;
 
         if(eNorm < threshold && turns >= numTurns)
         {

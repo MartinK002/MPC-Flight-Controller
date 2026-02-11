@@ -309,12 +309,3 @@ mat_op_err_enum mat_scale(const float *A,
     return MATH_ERR_OK;
 }
 
-// wrap angle to pi
-static inline float wrap_to_pi(float angle)
-{
-    angle = fmodf(angle + (float)MAT_OPS_PI, 2.0f * (float)MAT_OPS_PI);
-    if (angle < 0.0f)
-        angle += 2.0f * (float)MAT_OPS_PI;
-    return angle - (float)MAT_OPS_PI;
-}
-

@@ -30,6 +30,7 @@
 #include "matops.h"
 #include "HIL.h"
 #include "autopilot_suite.h"
+#include "mission.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -106,20 +107,18 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  char readyString[5] = {'R', 'E', 'A', 'D', 'Y'};
-  char startString[5] = {'S', 'T', 'A', 'R', 'T'};
+  const char readyString[5] = {'R', 'E', 'A', 'D', 'Y'};
+  const char startString[5] = {'S', 'T', 'A', 'R', 'T'};
   uint8_t startBuff[5];
   uint8_t EKFBuff[sizeof(hil_ekf_pkt_t)]; 
   bool isReady = false;
 
   hil_ekf_pkt_t ekfPkt;
 
-  wp_segment *segments;
   float velDes;
   float phiDes;
   float zDes;
   bool initialize = true;
-  size_t numSegments = 6;
   size_t seq=0;
 
   float stateVect[18];
@@ -127,7 +126,8 @@ int main(void)
   float posVect[3];
   float velVect[3];
   float controlVect[4];
-  float phiDes, velDes, zDes;
+
+  const mission_t *mission = get_mission();
   
   while (1)
   {
@@ -135,7 +135,7 @@ int main(void)
     // Handshake
     if(!isReady)
     {
-      HAL_UART_Transmit(&uart, (uint8_t)readyString, sizeof(readyString), 100);
+      HAL_UART_Transmit(&uart, (uint8_t *)readyString, sizeof(readyString), 20);
       HAL_UART_Receive(&uart, startBuff, sizeof(startBuff), 100);
       for(size_t i=0; i<5; i++)
       {
@@ -151,7 +151,7 @@ int main(void)
     // Control loop after handshake passes
     else
     {
-      HAL_UART_Receive(&uart, EKFBuff, sizeof(EKFBuff), 100);
+      HAL_UART_Receive(&uart, EKFBuff, sizeof(EKFBuff), 20);
       bool parseIsSuccessful = HIL_ParseEKF(EKFBuff, sizeof(EKFBuff), &ekfPkt);
       if(parseIsSuccessful)
       {
@@ -167,7 +167,7 @@ int main(void)
           }
         }
 
-        ap_err_t l1err = L1_guidance(posVect, velVect, segments, numSegments, &phiDes, &velDes, &zDes, initialize);
+        ap_err_t l1err = L1_guidance(posVect, velVect, mission->segments, mission->numSegments, &phiDes, &velDes, &zDes, initialize);
         ap_err_t ccerr = cascade_controller(phiDes, velDes, zDes, stateVect, gyroRates, controlVect, initialize);
   
         if(initialize)

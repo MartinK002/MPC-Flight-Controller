@@ -28,7 +28,7 @@ void HIL_SendControl(UART_HandleTypeDef *huart,
     pkt.seq = seq;
     pkt.len = 4 * sizeof(pkt.payload);
 
-    memcpy(pkt.payload, u, 4 * sizeof(pkt.payload));
+    memcpy(pkt.payload, u, sizeof(pkt.payload));
 
     uint8_t *raw = (uint8_t *)&pkt;
     pkt.crc = 0;

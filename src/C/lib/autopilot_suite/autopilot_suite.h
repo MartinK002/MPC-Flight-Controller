@@ -123,7 +123,6 @@ typedef struct
     float desiredVel;
     float radius;
     float numTurns;
-    size_t numSegments;
 
     l1_segment_mode mode;
 }wp_segment;
@@ -131,10 +130,6 @@ typedef struct
 // ***END STRUCTS***
 
 // ***FUNCTION DECLARATIONS***
-
-static inline float clampf(float x, 
-                           float lo, 
-                           float hi);
 
 // PI controller cascade SWC
 ap_err_t cascade_controller(
@@ -144,7 +139,7 @@ ap_err_t cascade_controller(
                 const float *stateVect,
                 const float *gyroRates,
                 float *controlVect,
-                const bool initialize);
+                bool initialize);
 
 
 // L1 guidance SWC
@@ -156,7 +151,7 @@ ap_err_t L1_guidance(
                 float *phiDes,
                 float *velDes,
                 float *zDes,
-                const bool initialize);
+                bool initialize);
 // ***END FUNCTION DECLARATIONS***
 
 #endif
