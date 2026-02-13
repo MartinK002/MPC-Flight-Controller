@@ -4,7 +4,7 @@
 
 typedef struct
 {
-    wp_segment *segments;
+    const wp_segment *segments;
     size_t numSegments;
 }mission_t;
 

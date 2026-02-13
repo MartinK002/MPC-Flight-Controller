@@ -119,7 +119,6 @@ int main(void)
   float phiDes;
   float zDes;
   bool initialize = true;
-  size_t seq=0;
 
   float stateVect[18];
   float gyroRates[3];
@@ -135,48 +134,51 @@ int main(void)
     // Handshake
     if(!isReady)
     {
-      HAL_UART_Transmit(&uart, (uint8_t *)readyString, sizeof(readyString), 20);
-      HAL_UART_Receive(&uart, startBuff, sizeof(startBuff), 100);
-      for(size_t i=0; i<5; i++)
+      HAL_UART_Transmit(&uart, (uint8_t *)readyString, sizeof(readyString), 100);
+      HAL_Delay(10);
+      if(HAL_UART_Receive(&uart, startBuff, sizeof(startBuff), 100) == HAL_OK)
       {
-        if((char)startBuff[i] == startString[i]) isReady = true;
-        else
+        for(size_t i=0; i<5; i++)
         {
-          isReady = false;
-          break;
+          if((char)startBuff[i] == startString[i]) isReady = true;
+          else
+          {
+            isReady = false;
+            break;
+          }
         }
       }
     }
-
     // Control loop after handshake passes
     else
     {
-      HAL_UART_Receive(&uart, EKFBuff, sizeof(EKFBuff), 20);
-      bool parseIsSuccessful = HIL_ParseEKF(EKFBuff, sizeof(EKFBuff), &ekfPkt);
-      if(parseIsSuccessful)
-      {
-
-        for(size_t i=0; i < 18; i++)
+      if(HAL_UART_Receive(&uart, EKFBuff, sizeof(EKFBuff), 50) == HAL_OK)
         {
-          stateVect[i] = ekfPkt.payload[i];
-          if(i < 3)
-          {
-            posVect[i] = ekfPkt.payload[i];
-            velVect[i] = ekfPkt.payload[i+3];
-            gyroRates[i] = ekfPkt.payload[i+18];
-          }
-        }
+        bool parseIsSuccessful = HIL_ParseEKF(EKFBuff, sizeof(EKFBuff), &ekfPkt);
+        if(parseIsSuccessful)
+        {
 
-        ap_err_t l1err = L1_guidance(posVect, velVect, mission->segments, mission->numSegments, &phiDes, &velDes, &zDes, initialize);
-        ap_err_t ccerr = cascade_controller(phiDes, velDes, zDes, stateVect, gyroRates, controlVect, initialize);
-  
-        if(initialize)
-            initialize = false;
-        
-        // export control to MATLAB and increment counter
-        HIL_SendControl(&uart, seq, controlVect);
-        seq += 1;
-        
+          for(size_t i=0; i < 18; i++)
+          {
+            stateVect[i] = ekfPkt.payload[i];
+            if(i < 3)
+            {
+              posVect[i] = ekfPkt.payload[i];
+              velVect[i] = ekfPkt.payload[i+3];
+              gyroRates[i] = ekfPkt.payload[i+18];
+            }
+          }
+
+          ap_err_t l1err = L1_guidance(posVect, velVect, mission->segments, mission->numSegments, &phiDes, &velDes, &zDes, initialize);
+          ap_err_t ccerr = cascade_controller(phiDes, velDes, zDes, stateVect, gyroRates, controlVect, initialize);
+    
+          if(initialize)
+              initialize = false;
+          
+          // export control to MATLAB
+          HIL_SendControl(&uart, ekfPkt.seq, controlVect);
+          
+        }
       }
     } 
   }

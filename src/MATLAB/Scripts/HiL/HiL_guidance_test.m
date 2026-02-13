@@ -23,27 +23,29 @@ T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED
 segmentSelect = 1;             % initializing segmentSelect
 threshold = 5;                % initializing segment endpoint detection threshold [m]
 %% Forming segments from xlsx file
-filename = 'waypoints.xlsx';
-segment = form_segments_from_xlsx(filename);
-
-
-% Forming waypoint array for plotting
-waypointsNWU = zeros(3,1);
-for i = 1:length(segment)
-    if strcmp(segment(i).mode, 'line')
-        waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).startPoint; segment(i).startAlt]];
-        waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).endPoint; segment(i).endAlt]];
-    else
-        waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).special.centerPoint; segment(i).startAlt]];
-        waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).startPoint; segment(i).startAlt]];
-        waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).endPoint; segment(i).endAlt]];
-    end
-end
-
-waypointsNWU = waypointsNWU(:, 2:end);
-
-% Processing segments (adding fillets where applicable)
-segment = process_segments_w_loiter(segment);
+% filename = 'waypoints.xlsx';
+% segment = form_segments_from_xlsx(filename);
+% 
+% 
+% % Forming waypoint array for plotting
+% waypointsNWU = zeros(3,1);
+% for i = 1:length(segment)
+%     if strcmp(segment(i).mode, 'line')
+%         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).startPoint; segment(i).startAlt]];
+%         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).endPoint; segment(i).endAlt]];
+%     else
+%         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).special.centerPoint; segment(i).startAlt]];
+%         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).startPoint; segment(i).startAlt]];
+%         waypointsNWU = [waypointsNWU T_NED2NWU * [segment(i).endPoint; segment(i).endAlt]];
+%     end
+% end
+% 
+% waypointsNWU = waypointsNWU(:, 2:end);
+% 
+% % Processing segments (adding fillets where applicable)
+% segment = process_segments_w_loiter(segment);
+% 
+segment = get_flashable_mission(filename);
 
 %% Initial conditions
 % set to trim conditions
@@ -93,19 +95,22 @@ seq = 0;
 f_MCU = 50;
 
 s = serialport(port, baud);
-configureTerminator(s, "LF");
+%configureTerminator(s, "LF");
 
 % Establish handshake
 fprintf("Trying to establish handshake... \n");
 while true
-    line = readline(s);
-    if(strcmp(line, "READY"))
+    while(s.NumBytesAvailable < 5)
+        pause(0.001);
+    end
+    line = read(s, 5, 'uint8');
+    if(isequal(line, uint8('READY')))
         fprintf("HANDSHAKE ESTABLISHED! \n")
         break;
     end
 end
 writeline(s, "START");
-
+flush(s);
 
 % Going from t0 to Tspan
 for i = 1:length(t_sim)+1
@@ -135,21 +140,46 @@ for i = 1:length(t_sim)+1
         P_prev = P_new;
         X_hat_out(:, i) = x_hat0;
 
-        HIL_send_EKF_estimates(s, [x_hat; omega_out], seq);
-        seq = seq + 1;
+        
     end
 
-    if(s.NumBytesAvailable > 0)
-        [u_rx, isValid]= HIL_recieve_command(s, seq);
-        if(isValid)
-            u = u_rx;
+    if(control_timer >= 1/f_MCU)
+
+        % Send EKF
+        isValidPacketReceived = false;
+        attemptCntr = 0;
+        fprintf(['-> t_sim = ', num2str(t_current), 's, attempting u_rx...\n']);
+        while(~isValidPacketReceived)
+            HiL_send_EKF_estimates(s, [x_hat; omega_out], seq);
+            pause(0.001);
+
+            % Block until reply
+            [u_rx, isValid] = HiL_recieve_command(s, seq);
+            attemptCntr = attemptCntr + 1;
+
+            if isValid
+                u = u_rx;
+                seq = seq + 1;
+                control_timer = 0;
+                isValidPacketReceived = true;
+                fprintf(['   Success after ', num2str(attemptCntr), ' attempts! \n']);
+                
+            end
+            if attemptCntr >= 100
+                error('u_rx timeout.')
+            end
         end
-        control_timer = 0;
     end
+
+
+
 
     X_out(:,i) = x; % storing states for plotting
     U_out(:,i) = u; % storing outputs for plotting
 
     t_current = t_current + simstep;    % updating current sim time
-    fprintf("Current sim time: %f \n", t_current);  % displaying sim time
+    if mod(i,1000)==0
+        fprintf("Time: %.2f\n", t_current);
+    end
+
 end

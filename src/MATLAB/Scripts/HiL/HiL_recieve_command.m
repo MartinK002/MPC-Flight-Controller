@@ -1,41 +1,64 @@
 function [u, isValid] = HiL_recieve_command(s, expectedSeq)
 
-u = zeros(4,1);
+persistent rxBuffer
+if isempty(rxBuffer)
+    rxBuffer = uint8([]);
+end
+
+u = zeros(4,1,'single');
 isValid = false;
 
-% SOF+TYPE+SEQ+LEN+4 floats+CRC
-MIN_PACKET = 1 + 1 + 1 + 1 + 4*4 + 1;
+CMD_TYPE = uint8(0x02);
+SOF = uint8(0xAA);
+EXPECTED_LEN = uint8(16); % 4 floats
 
-if s.NumBytesAvailable < MIN_PACKET
-    return;
+% Append new data
+if s.NumBytesAvailable > 0
+    rxBuffer = [rxBuffer; read(s, s.NumBytesAvailable, "uint8")];
 end
 
-data = read(s, s.NumBytesAvailable, "uint8");
+MIN_PACKET = 1 + 1 + 1 + 1 + EXPECTED_LEN + 1;
 
+while length(rxBuffer) >= MIN_PACKET
 
-idx = find(data == 0xAA, 1);
-if isempty(idx) || length(data) < idx + MIN_PACKET - 1
-    return;
-end
+    idx = find(rxBuffer == SOF, 1);
 
-pkt = data(idx:end);
+    if isempty(idx)
+        rxBuffer = uint8([]);
+        return;
+    end
 
-TYPE = pkt(2);
-SEQ = pkt(3);
-LEN = pkt(4);
+    if idx > 1
+        rxBuffer = rxBuffer(idx:end);
+    end
 
-if TYPE ~= 2 || SEQ ~= expectedSeq
-    return;
-end
+    if length(rxBuffer) < MIN_PACKET
+        return;
+    end
 
-payload = pkt(5:4+LEN);
-crc_rx = pkt(5+LEN);
+    TYPE = rxBuffer(2);
+    SEQ  = rxBuffer(3);
+    LEN  = rxBuffer(4);
 
-crc_calc = uint8(mod(sum(pkt(1:4+LEN)), 256));
-if crc_rx ~= crc_calc
-    return;
-end
+    if LEN ~= EXPECTED_LEN
+        rxBuffer = rxBuffer(2:end);
+        continue;
+    end
 
-u = typecast(uint8(payload), 'single');
-isValid = true;
+    if length(rxBuffer) < 4 + LEN + 1
+        return;
+    end
+
+    pkt = rxBuffer(1:4+LEN+1);
+
+    crc_calc = uint8(mod(sum(uint16(pkt(1:end-1))),256));
+    crc_rx   = pkt(end);
+
+    if TYPE == CMD_TYPE && SEQ == expectedSeq && crc_rx == crc_calc
+        payload = pkt(5:4+LEN);
+        u = typecast(uint8(payload), 'single');
+        isValid = true;
+    end
+
+    rxBuffer = rxBuffer(4+LEN+2:end);
 end

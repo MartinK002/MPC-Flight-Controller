@@ -5,6 +5,7 @@ bool HIL_ParseEKF(const uint8_t *buf,
                   hil_ekf_pkt_t *pkt)
 {
     if (n < sizeof(hil_ekf_pkt_t)) return false;
+
     if (buf[0] != SOF) return false;
     if (buf[1] != TYPE_EKF) return false;
     if (buf[3] != sizeof(pkt->payload)) return false;
@@ -23,18 +24,25 @@ void HIL_SendControl(UART_HandleTypeDef *huart,
                      float *u)
 {
     hil_ctrl_pkt_t pkt;
+
     pkt.sof = SOF;
     pkt.type = TYPE_CTRL;
     pkt.seq = seq;
-    pkt.len = 4 * sizeof(pkt.payload);
+    pkt.len = sizeof(pkt.payload);  // 4 floats so 4 * 4 bytes = 16
 
     memcpy(pkt.payload, u, sizeof(pkt.payload));
 
-    uint8_t *raw = (uint8_t *)&pkt;
     pkt.crc = 0;
-    for (int i = 0; i < sizeof(pkt)-1; i++)
-        pkt.crc += raw[i];
 
-    HAL_UART_Transmit(huart, raw, sizeof(pkt), 10);
+    uint8_t *raw = (uint8_t *)&pkt;
+    uint8_t crc = 0;
+
+    for (int i = 0; i < sizeof(pkt)-1; i++)
+        crc += raw[i];
+    
+    pkt.crc = crc;
+
+    HAL_UART_Transmit(huart, raw, sizeof(pkt), 50);
 }
+
 
