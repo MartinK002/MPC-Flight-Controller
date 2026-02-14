@@ -23,7 +23,7 @@ T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED
 segmentSelect = 1;             % initializing segmentSelect
 threshold = 5;                % initializing segment endpoint detection threshold [m]
 %% Forming segments from xlsx file
-% filename = 'waypoints.xlsx';
+ filename = 'waypoints.xlsx';
 % segment = form_segments_from_xlsx(filename);
 % 
 % 
@@ -45,7 +45,7 @@ threshold = 5;                % initializing segment endpoint detection threshol
 % % Processing segments (adding fillets where applicable)
 % segment = process_segments_w_loiter(segment);
 % 
-segment = get_flashable_mission(filename);
+[segment, waypointsNWU] = get_flashable_mission(filename);
 
 %% Initial conditions
 % set to trim conditions
@@ -92,7 +92,7 @@ EKF_Setup;
 port = "COM4"; 
 baud = 115200;
 seq = 0;
-f_MCU = 50;
+f_MCU = 20;
 
 s = serialport(port, baud);
 %configureTerminator(s, "LF");
@@ -100,10 +100,10 @@ s = serialport(port, baud);
 % Establish handshake
 fprintf("Trying to establish handshake... \n");
 while true
-    while(s.NumBytesAvailable < 5)
-        pause(0.001);
-    end
-    line = read(s, 5, 'uint8');
+    % while(s.NumBytesAvailable < 5)
+    %     pause(0.001);
+    % end
+    line = read(s, 5, 'uint8')
     if(isequal(line, uint8('READY')))
         fprintf("HANDSHAKE ESTABLISHED! \n")
         break;
@@ -150,11 +150,11 @@ for i = 1:length(t_sim)+1
         attemptCntr = 0;
         fprintf(['-> t_sim = ', num2str(t_current), 's, attempting u_rx...\n']);
         while(~isValidPacketReceived)
-            HiL_send_EKF_estimates(s, [x_hat; omega_out], seq);
-            pause(0.001);
+            HIL_send_EKF_estimates(s, [x_hat; omega_out], seq);
+            pause(0.010);
 
             % Block until reply
-            [u_rx, isValid] = HiL_recieve_command(s, seq);
+            [u_rx, isValid] = HIL_recieve_command(s, seq);
             attemptCntr = attemptCntr + 1;
 
             if isValid

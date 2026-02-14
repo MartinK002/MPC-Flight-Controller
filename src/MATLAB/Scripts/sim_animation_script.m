@@ -2,6 +2,10 @@
 % trajectory of the plane in the NWU coordinate system for visualization.
 
 %% Extracting values
+linewidth = 2;
+
+T_NED2NWU = diag([1 -1 -1]);    % Transform from NED to NWU
+T_NWU2NED = T_NED2NWU';         % Transform from NWU to NED
 
 x_pos = X_out(1,1:i); % x pozicija
 y_pos = X_out(2,1:i); % y pozicija

@@ -31,6 +31,9 @@
 #include "HIL.h"
 #include "autopilot_suite.h"
 #include "mission.h"
+
+#include "usbd_cdc_if.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -109,8 +112,9 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   const char readyString[5] = {'R', 'E', 'A', 'D', 'Y'};
   const char startString[5] = {'S', 'T', 'A', 'R', 'T'};
-  uint8_t startBuff[5];
-  uint8_t EKFBuff[sizeof(hil_ekf_pkt_t)]; 
+  //uint8_t startBuff[5];
+  //uint8_t EKFBuff[sizeof(hil_ekf_pkt_t)]; 
+
   bool isReady = false;
 
   hil_ekf_pkt_t ekfPkt;
@@ -134,53 +138,78 @@ int main(void)
     // Handshake
     if(!isReady)
     {
-      HAL_UART_Transmit(&uart, (uint8_t *)readyString, sizeof(readyString), 100);
-      HAL_Delay(10);
-      if(HAL_UART_Receive(&uart, startBuff, sizeof(startBuff), 100) == HAL_OK)
-      {
-        for(size_t i=0; i<5; i++)
+        CDC_Transmit_FS((uint8_t *)readyString, sizeof(readyString));
+        HAL_Delay(10);
+
+        // Check if we have at least 5 bytes in stream
+        if(rx_accum_len >= 5)
         {
-          if((char)startBuff[i] == startString[i]) isReady = true;
-          else
-          {
-            isReady = false;
-            break;
-          }
+            if(memcmp(rx_accum, startString, 5) == 0)
+            {
+                isReady = true;
+
+                // consume the 5 bytes from buffer
+                memmove(rx_accum, rx_accum + 5, rx_accum_len - 5);
+                rx_accum_len -= 5;
+            }
         }
-      }
     }
     // Control loop after handshake passes
     else
     {
-      if(HAL_UART_Receive(&uart, EKFBuff, sizeof(EKFBuff), 50) == HAL_OK)
+        // We may have multiple packets waiting, so use a while loop
+        while(rx_accum_len >= sizeof(hil_ekf_pkt_t))
         {
-        bool parseIsSuccessful = HIL_ParseEKF(EKFBuff, sizeof(EKFBuff), &ekfPkt);
-        if(parseIsSuccessful)
-        {
+            bool parseIsSuccessful =
+                HIL_ParseEKF(rx_accum, sizeof(hil_ekf_pkt_t), &ekfPkt);
 
-          for(size_t i=0; i < 18; i++)
-          {
-            stateVect[i] = ekfPkt.payload[i];
-            if(i < 3)
+            if(parseIsSuccessful)
             {
-              posVect[i] = ekfPkt.payload[i];
-              velVect[i] = ekfPkt.payload[i+3];
-              gyroRates[i] = ekfPkt.payload[i+18];
-            }
-          }
+                // consume this packet from buffer
+                memmove(rx_accum,
+                        rx_accum + sizeof(hil_ekf_pkt_t),
+                        rx_accum_len - sizeof(hil_ekf_pkt_t));
 
-          ap_err_t l1err = L1_guidance(posVect, velVect, mission->segments, mission->numSegments, &phiDes, &velDes, &zDes, initialize);
-          ap_err_t ccerr = cascade_controller(phiDes, velDes, zDes, stateVect, gyroRates, controlVect, initialize);
-    
-          if(initialize)
-              initialize = false;
-          
-          // export control to MATLAB
-          HIL_SendControl(&uart, ekfPkt.seq, controlVect);
-          
+                rx_accum_len -= sizeof(hil_ekf_pkt_t);
+
+                // ---------------- PROCESS DATA ----------------
+
+                for(size_t i = 0; i < 18; i++)
+                {
+                    stateVect[i] = ekfPkt.payload[i];
+
+                    if(i < 3)
+                    {
+                        posVect[i]   = ekfPkt.payload[i];
+                        velVect[i]   = ekfPkt.payload[i+3];
+                        gyroRates[i] = ekfPkt.payload[i+18];
+                    }
+                }
+
+                ap_err_t l1err =
+                    L1_guidance(posVect, velVect,
+                                mission->segments, mission->numSegments,
+                                &phiDes, &velDes, &zDes, initialize);
+
+                ap_err_t ccerr =
+                    cascade_controller(phiDes, velDes, zDes,
+                                       stateVect, gyroRates,
+                                       controlVect, initialize);
+
+                if(initialize)
+                    initialize = false;
+
+                HIL_SendControl(ekfPkt.seq, controlVect);
+            }
+            else
+            {
+                // If parsing failed, drop ONE byte and try again
+                // This resynchronizes to SOF
+                memmove(rx_accum, rx_accum + 1, rx_accum_len - 1);
+                rx_accum_len -= 1;
+            }
         }
-      }
-    } 
+    }
   }
   
 }

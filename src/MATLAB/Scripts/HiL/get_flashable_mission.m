@@ -1,4 +1,4 @@
-function segment = get_flashable_mission(pathToList)
+function [segment, waypointsNWU] = get_flashable_mission(pathToList)
 %% Forming segments from xlsx file
 filename = pathToList;
 segment = form_segments_from_xlsx(filename);

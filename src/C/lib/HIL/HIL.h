@@ -32,8 +32,7 @@ bool HIL_ParseEKF(const uint8_t *buf,
                   uint16_t n, 
                   hil_ekf_pkt_t *pkt);
 
-void HIL_SendControl(UART_HandleTypeDef *huart,
-                     uint8_t seq,
+void HIL_SendControl(uint8_t seq,
                      float *u);
 
 

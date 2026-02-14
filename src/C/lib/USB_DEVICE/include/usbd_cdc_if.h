@@ -31,7 +31,10 @@
 #include "usbd_cdc.h"
 
 /* USER CODE BEGIN INCLUDE */
+#define RX_ACCUM_SIZE 256
 
+extern uint8_t rx_accum[RX_ACCUM_SIZE];
+extern uint16_t rx_accum_len;
 /* USER CODE END INCLUDE */
 
 /** @addtogroup STM32_USB_OTG_DEVICE_LIBRARY

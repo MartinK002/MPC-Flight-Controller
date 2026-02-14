@@ -22,6 +22,11 @@
 #include "usbd_cdc_if.h"
 
 /* USER CODE BEGIN INCLUDE */
+#define RX_ACCUM_SIZE 256
+
+uint8_t rx_accum[RX_ACCUM_SIZE];
+uint16_t rx_accum_len = 0;
+
 
 /* USER CODE END INCLUDE */
 
@@ -261,6 +266,17 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
+  if (rx_accum_len + *Len <= RX_ACCUM_SIZE)
+    {
+        memcpy(&rx_accum[rx_accum_len], Buf, *Len);
+        rx_accum_len += *Len;
+    }
+    else
+    {
+        // overflow -> reset buffer
+        rx_accum_len = 0;
+    }
+
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
   USBD_CDC_ReceivePacket(&hUsbDeviceFS);
   return (USBD_OK);

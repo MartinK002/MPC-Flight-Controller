@@ -1,4 +1,4 @@
-function [u, isValid] = HiL_recieve_command(s, expectedSeq)
+function [u, isValid] = HIL_recieve_command(s, expectedSeq)
 
 persistent rxBuffer
 if isempty(rxBuffer)
