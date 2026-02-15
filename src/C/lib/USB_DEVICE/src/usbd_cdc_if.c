@@ -22,7 +22,7 @@
 #include "usbd_cdc_if.h"
 
 /* USER CODE BEGIN INCLUDE */
-#define RX_ACCUM_SIZE 256
+#define RX_ACCUM_SIZE 256U
 
 uint8_t rx_accum[RX_ACCUM_SIZE];
 uint16_t rx_accum_len = 0;

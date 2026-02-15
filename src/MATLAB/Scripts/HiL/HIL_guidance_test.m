@@ -160,12 +160,16 @@ for i = 1:length(t_sim)+1
             if isValid
                 u = u_rx;
                 seq = seq + 1;
+                if(seq >= 256)
+                    seq = 0;
+                end
                 control_timer = 0;
                 isValidPacketReceived = true;
                 fprintf(['   Success after ', num2str(attemptCntr), ' attempts! \n']);
                 
             end
             if attemptCntr >= 100
+                seq
                 error('u_rx timeout.')
             end
         end
@@ -178,8 +182,8 @@ for i = 1:length(t_sim)+1
     U_out(:,i) = u; % storing outputs for plotting
 
     t_current = t_current + simstep;    % updating current sim time
-    if mod(i,1000)==0
-        fprintf("Time: %.2f\n", t_current);
-    end
+    % if mod(i,1000)==0
+    %     fprintf("Time: %.2f\n", t_current);
+    % end
 
 end

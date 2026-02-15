@@ -83,7 +83,7 @@ ap_err_t cascade_controller(
     float phi;
     float theta;
     float psi;
-    float quat[4] = {stateVect[13], stateVect[14], stateVect[15], stateVect[16]};
+    float quat[4] = {stateVect[12], stateVect[13], stateVect[14], stateVect[15]};
     mat_op_err_enum quat2EulCallback = quat_to_eul(quat, &phi, &theta, &psi);
     if(quat2EulCallback != MATH_ERR_OK)
         return EHS_MAKE_ERR(AP_SWC_CC_ID, AP_ERR_QUAT_TO_EUL_CONVERSION, quat2EulCallback);
@@ -398,7 +398,7 @@ ap_err_t L1_guidance(
         if((L1 > radius) && (absCrossTrackErr <= L1))
         {
             L1 = fmaxf(absCrossTrackErr, radius);
-            qL = L1 / fmaxf(groundVelVal, VEL_MIN_CLAMP);
+            qL = L1 / groundVelVal;
         }
 
         float rPrime[2];
@@ -492,11 +492,11 @@ ap_err_t L1_guidance(
                 return EHS_MAKE_ERR(AP_SWC_L1_ID, AP_ERR_GUIDANCE_END_REQUEST, ERR_LOW_STAGE_NOT_APPLICABLE); 
         }
 
-        float T1[2], T2[2];
-        T1[0] = p0[0];
-        T1[1] = p0[1];
-        T2[0] = p1[0];
-        T2[1] = p1[1];
+        //float T1[2], T2[2];
+        //T1[0] = p0[0];
+        //T1[1] = p0[1];
+        //T2[0] = p1[0];
+        //T2[1] = p1[1];
 
         // Calculate L1 distance
         float qL = Q_L_ARC;
@@ -517,7 +517,7 @@ ap_err_t L1_guidance(
         if((L1 > radius) && (absCrossTrackErr <= L1))
         {
             L1 = fmaxf(absCrossTrackErr, radius);
-            qL = L1 / fmaxf(groundVelVal, VEL_MIN_CLAMP);
+            qL = L1 / groundVelVal;
         }
 
         float rPrime[2];
