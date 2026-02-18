@@ -10,22 +10,26 @@
 // x = [pos vel quat biasA biasG biasM biasBaro]
 // delta x = [pos vel errQuat biasA biasG biasM biasBaro]
 #define EKF_NUM_ERR_STATES 19U
+#define EKF_NUM_NOM_STATES 20U
+#define EKF_NUM_NAV_STATES 9U
+#define EKF_NUM_BIAS_STATES 10U
+
 #define EKF_FN_NON_ZERO_ELEMENTS 16U
 #define EKF_FB_NON_ZERO_ELEMENTS 22U
 
 #define P_NUM_COLS EKF_NUM_ERR_STATES
 #define P_NUM_ROWS EKF_NUM_ERR_STATES
 
-#define PNN_NUM_ROWS 9U
-#define PNN_NUM_COLS 9U
+#define PNN_NUM_ROWS EKF_NUM_NAV_STATES
+#define PNN_NUM_COLS EKF_NUM_NAV_STATES
 
-#define PNB_NUM_ROWS 9U
-#define PNB_NUM_COLS 10U
+#define PNB_NUM_ROWS EKF_NUM_NAV_STATES
+#define PNB_NUM_COLS EKF_NUM_BIAS_STATES
 
-#define PBB_NUM_ROWS 10U
-#define PBB_NUM_COLS 10U
+#define PBB_NUM_ROWS EKF_NUM_BIAS_STATES
+#define PBB_NUM_COLS EKF_NUM_BIAS_STATES
 
-const float Q[EKF_NUM_ERR_STATES*EKF_NUM_ERR_STATES];
+//const float Q[EKF_NUM_ERR_STATES*EKF_NUM_ERR_STATES];
 
 
 const uint8_t Fn_col[EKF_FB_NON_ZERO_ELEMENTS];

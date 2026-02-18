@@ -73,7 +73,7 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     }
 
 
-    float PnnNew[PNN_NUM_ROWS*PNN_NUM_COLS];
+    float PnnNew[PNN_NUM_ROWS*PNN_NUM_COLS] = {0};
     // Pnn = ...
     // + FnPnnFn'
     for (size_t i = 0; i < PNN_NUM_ROWS; i++)
@@ -82,12 +82,16 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
         {
             float sum = 0.0f;
 
-            for (int a = rowPtrFn[i]; a < rowPtrFn[i] + rowLenFn[i]; a++)
+            int aStart = rowPtrFn[i];
+            int aEnd = rowPtrFn[i] + rowLenFn[i];
+            for (int a = aStart; a < aEnd; a++)
             {
                 int k = Fn_col[a];
                 float Fik = Fn[a];
 
-                for (int b = rowPtrFn[j]; b < rowPtrFn[j] + rowLenFn[j]; b++)
+                int bStart = rowPtrFn[j];
+                int bEnd = rowPtrFn[j] + rowLenFn[j];
+                for (int b = bStart; b < bEnd; b++)
                 {
                     int l = Fn_col[b];
                     float Fjl = Fn[b];
@@ -96,43 +100,40 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
                 }
             }
 
-            PnnNew[IDX(i,j,PNN_NUM_COLS)] = sum;
-            PnnNew[IDX(j,i,PNN_NUM_COLS)] = sum;  // symmetry
+            PnnNew[IDX(i,j,PNN_NUM_COLS)] += sum;
+            PnnNew[IDX(j,i,PNN_NUM_COLS)] += sum;  // symmetry
         }
     }
 
-    // + FnPnbFb'
-    float PnbNew[PNB_NUM_ROWS*PNB_NUM_COLS] = {0};
+    // + FnPnbFb' + FbPnbFn'
     for (size_t i = 0; i < PNN_NUM_ROWS; i++)
     {
         for (size_t j = 0; j < PNN_NUM_COLS; j++)
         {
             float sum = 0.0f;
 
-            for (int a = rowPtrFn[i]; a < rowPtrFn[i] + rowLenFn[i]; a++)
+            // loop over nonzeros of Fn row i
+            int aStart = rowPtrFn[i];
+            int aEnd = rowPtrFn[i] + rowLenFn[i];
+            for (int a = aStart; a < aEnd; a++)
             {
-                int k = Fn_col[a];
+                int k = Fn_col[a];   // column index in Fn
                 float Fik = Fn[a];
 
-                for (int b = rowPtrFb[j]; b < rowPtrFb[j] + rowLenFb[j]; b++)
+                int bStart = rowPtrFb[j];
+                int bEnd = rowPtrFb[j] + rowLenFb[j];
+                // loop over nonzeros of Fb row j
+                for (int b = bStart; b < bEnd; b++)
                 {
-                    int l = Fb_col[b];
+                    int l = Fb_col[b];  // column index in Fb
                     float Fjl = Fb[b];
 
                     sum += Fik * Pnb[IDX(k,l,PNB_NUM_COLS)] * Fjl;
                 }
             }
 
-            PnnNew[IDX(i,j,PNB_NUM_COLS)] += sum;
-        }
-    }
-
-    // + FbPbnFn' which is (FnPnbFb')'
-    for (size_t i = 0; i < PNN_NUM_ROWS; i++)
-    {
-        for (size_t j = 0; j < PNN_NUM_COLS; j++)
-        {
-            PnnNew[IDX(i,j,PNN_NUM_COLS)] += PnnNew[IDX(j,i,PNN_NUM_COLS)];
+            PnnNew[IDX(i,j,PNN_NUM_COLS)] += sum;
+            PnnNew[IDX(j,i, PNN_NUM_COLS)] += sum;   // add transpose immediately
         }
     }
 
@@ -142,13 +143,16 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
         for (size_t j = i; j < PNN_NUM_COLS; j++)
         {
             float sum = 0.0f;
-
-            for (int a = rowPtrFb[i]; a < rowPtrFb[i] + rowLenFb[i]; a++)
+            int aStart = rowPtrFb[i];
+            int aEnd = aStart + rowLenFb[i];
+            for (int a = aStart; a < aEnd; a++)
             {
                 int k = Fb_col[a];
                 float Fik = Fb[a];
 
-                for (int b = rowPtrFb[j]; b < rowPtrFb[j] + rowLenFb[j]; b++)
+                int bStart = rowPtrFb[j];
+                int bEnd = rowPtrFb[j] + rowLenFb[j];
+                for (int b = bStart; b < bEnd; b++)
                 {
                     int l = Fb_col[b];
                     float Fjl = Fb[b];
@@ -158,7 +162,8 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
             }
 
             PnnNew[IDX(i,j,PNN_NUM_COLS)] += sum;
-            PnnNew[IDX(j,i,PNN_NUM_COLS)] += sum;  // symmetry
+            if (i != j)
+                PnnNew[IDX(j,i,PNN_NUM_COLS)] += sum;  // symmetry
         }
     }
 
@@ -168,14 +173,16 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     for (size_t i = 0; i < PNB_NUM_ROWS; i++)
     {
         
-        for (int a = rowPtrFn[i]; a < rowPtrFn[i] + rowLenFn[i]; a++)
+        int aStart = rowPtrFn[i];
+        int aEnd = rowPtrFn[i] + rowLenFn[i];
+        for (int a = aStart; a < aEnd; a++)
         {
             int k = Fn_col[a];
             float Fik = Fn[a];
 
             for (size_t j = 0; j < PNB_NUM_COLS; j++)
             {
-                PnbNew[IDX(i,j,PNB_NUM_COLS)] += Fik * Pnb[IDX(k, j, PNB_NUM_COLS)];
+                PnbNew[IDX(i,j,PNB_NUM_COLS)] += Fik * Pnb[IDX(k, j, PNB_NUM_COLS)];  // PnbNew now populated
             }
         }
     }
@@ -184,14 +191,16 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     for (size_t i = 0; i < PNB_NUM_ROWS; i++)
     {
         
-        for (int a = rowPtrFb[i]; a < rowPtrFb[i] + rowLenFb[i]; a++)
+        int aStart = rowPtrFb[i];
+        int aEnd = rowPtrFb[i] + rowLenFb[i];
+        for (int a = aStart; a < aEnd; a++)
         {
             int k = Fb_col[a];
             float Fik = Fb[a];
 
             for (size_t j = 0; j < PNB_NUM_COLS; j++)
             {
-                PnbNew[IDX(i,j,PNB_NUM_COLS)] += Fik * Pbb[IDX(k, j, PBB_NUM_COLS)];
+                PnbNew[IDX(i,j,PNB_NUM_COLS)] += Fik * Pbb[IDX(k, j, PBB_NUM_COLS)]; // accumulate on PnbNew from previous loop
             }
         }
     }
@@ -209,8 +218,8 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     {
         for(size_t j = 0; j < PNB_NUM_COLS; j++)
         {
-            PNew[IDX(i, j+PNN_NUM_COLS, P_NUM_COLS)] = Pnb[IDX(i, j, PNB_NUM_COLS)];
-            PNew[IDX(j + PNN_NUM_COLS, i, P_NUM_COLS)] = Pnb[IDX(i, j, PNB_NUM_COLS)];
+            PNew[IDX(i, j+PNN_NUM_COLS, P_NUM_COLS)] = PnbNew[IDX(i, j, PNB_NUM_COLS)];
+            PNew[IDX(j + PNN_NUM_COLS, i, P_NUM_COLS)] = PnbNew[IDX(i, j, PNB_NUM_COLS)];
         }
     }
     
@@ -219,8 +228,9 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     /* Process noise covariance increment */
     // tba
 
+    /* State vector update */
+    prior_update_xhat(x_hat0, IMUMeasurements, x_hatNew);
 
-    
 
 }
 
@@ -334,5 +344,97 @@ inline void EKF_get_sys_jacobian(const float *x_hat0,
     };
     memcpy(Fb, FbBuff, sizeof(FbBuff));
 
+    return;
+}
+
+static inline void prior_update_xhat(const float *x_hat0,
+                                     const float *IMUMeasurements,
+                                     float *x_hat)
+{
+    // This function performs the prior update of the nominal states
+    // Only navigational states (position, velocity, quaternion or 0...9) are updated
+    // Biases are modelled as random walk and thus are not updated explicitly in this stage
+
+    const float dt = EKF_DISC_PERIOD;
+    const float g[3] = {0, 0, 9.81f};
+    mat_op_err_enum merr;
+
+    /* Position update */
+    // \dot{p} = v
+    for(size_t i = 0; i < 3; i++)
+        x_hat[i] = x_hat0[i] + x_hat0[i+3]*dt;
+
+    /* Velocity update */
+    // \dot{v} = R_body^NED(q) * (f_meas - b_a) + g
+    float fc[3] = {(IMUMeasurements[0] - x_hat0[10]),
+                   (IMUMeasurements[1] - x_hat0[11]),
+                   (IMUMeasurements[2] - x_hat0[12])};
+
+    float q0 = x_hat0[6];
+    float q1 = x_hat0[7];
+    float q2 = x_hat0[8];
+    float q3 = x_hat0[9];
+    float q[4] = {q0, q1, q2, q3};
+
+    float q1q1 = 2.0f*q1*q1;
+    float q2q2 = 2.0f*q2*q2;
+    float q3q3 = 2.0f*q3*q3;
+
+    float q0q1 = 2.0f*q1*q0;
+    float q0q2 = 2.0f*q2*q0;
+    float q0q3 = 2.0f*q3*q0;
+
+    float q1q2 = 2.0f*q1*q2;
+    float q1q3 = 2.0f*q1*q3;
+    float q2q3 = 2.0f*q2*q3;
+
+    float r11 = (1.0f - (q2q2 + q3q3));
+    float r12 = ((q1q2 - q0q3));
+    float r13 = ((q1q3 + q0q2));
+    float r22 = (1.0f - (q1q1 + q3q3));
+    float r23 = ((q2q3 - q0q1));
+    float r33 = (1.0f - (q1q1 + q2q2));
+
+    float R[9] = {r11, r12, r13,
+                  r12, r22, r23,
+                  r13, r23, r33};
+
+    float rot_fc[3];
+    merr = mat_mul(R, fc, rot_fc, 3, 3, 3, 1);
+
+    float vdot[3];
+    for(size_t i = 0; i < 3; i++)
+    {
+        vdot[i] = rot_fc[i] + g[i];
+        x_hat[i+3] = x_hat0[i+3] + vdot[i]*dt;
+    }
+
+    /* Quaternion update */
+    float halfOmegac1 = 0.5f*(IMUMeasurements[3] - x_hat0[13]);
+    float halfOmegac2 = 0.5f*(IMUMeasurements[4] - x_hat0[14]);
+    float halfOmegac3 = 0.5f*(IMUMeasurements[5] - x_hat0[15]);
+
+    float Omega[16] = { 0, -halfOmegac1, -halfOmegac2, -halfOmegac3,
+                     halfOmegac1, 0, halfOmegac3, -halfOmegac2,
+                     halfOmegac2, -halfOmegac3, 0, halfOmegac1,
+                     halfOmegac3, halfOmegac2, -halfOmegac1, 0};
+
+    float qdot[4];
+    float qNew[4];
+    merr = mat_mul(Omega, q, qdot, 4, 4, 4, 1);
+    for(size_t i = 0; i < 4; i++)
+        qNew[i] = q[i] + qdot[i]*dt;
+
+    float qNormalized[4];
+    merr = norm_vec(qNew, qNormalized, 4, 4);
+    for(size_t i = 0; i < 4; i++)
+        x_hat[i+6] = qNormalized[i];
+
+    /* Bias update */
+    // bias derivatives are 0, holding previous values
+    for(size_t i = 10; i < 20; i++)
+        x_hat[i] = x_hat0[i];
+
+    
     return;
 }
