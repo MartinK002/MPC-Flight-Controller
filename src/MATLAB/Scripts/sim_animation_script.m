@@ -54,6 +54,7 @@ r_NED =  [x_pos; y_pos; z_pos];
 % filename = 'wp_tracking_ekf.gif';
 
 for k=1:animstep:length(Tsim)-1
+k = length(Tsim)-1;
     if k < length(Tsim) - 2
         cla;
     end

@@ -15,7 +15,7 @@
 #define DEG_TO_RAD_CONVERSION_CONST 0.017453f
 #define ACCEL_DUE_GRAV 9.81f
 
-#define AP_RUNTIME_FREQUENCY 20.0f
+#define AP_RUNTIME_FREQUENCY 50.0f
 #define AP_DISCRETIZATION_TIME_CC (1.0f / AP_RUNTIME_FREQUENCY)
 
 // Macro for converting degrees to radians

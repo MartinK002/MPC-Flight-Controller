@@ -182,6 +182,10 @@ for i = 1:length(t_sim)+1
     U_out(:,i) = u; % storing outputs for plotting
 
     t_current = t_current + simstep;    % updating current sim time
+    if(t_current >= 76)
+        flush(s);
+        break;
+    end
     % if mod(i,1000)==0
     %     fprintf("Time: %.2f\n", t_current);
     % end
