@@ -29,10 +29,14 @@
 #define PBB_NUM_ROWS EKF_NUM_BIAS_STATES
 #define PBB_NUM_COLS EKF_NUM_BIAS_STATES
 
+#define Q_NUM_NON_ZERO_ELEMENTS 10U
+
 //const float Q[EKF_NUM_ERR_STATES*EKF_NUM_ERR_STATES];
+const uint8_t QrowIdx[Q_NUM_NON_ZERO_ELEMENTS];
+const uint8_t QcolIdx[Q_NUM_NON_ZERO_ELEMENTS];
 
 
-const uint8_t Fn_col[EKF_FB_NON_ZERO_ELEMENTS];
+const uint8_t Fn_col[EKF_FN_NON_ZERO_ELEMENTS];
 const uint8_t rowPtrFn[9];
 const uint8_t rowLenFn[9];
 
@@ -57,6 +61,15 @@ typedef struct
 {
     EKF_meas_enum measEnumerator;
 } EKF_meas_indexes;
+
+typedef struct
+{
+    
+    float r11, r12, r13;
+    float r21, r22, r23;
+    float r31, r32, r33;
+
+} EKF_AttitudeCache;
 
 
 
@@ -86,6 +99,7 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
 // get discrete dynamic model jacobian                             
 inline void EKF_get_sys_jacobian(const float *x_hat0,
                                  const float *IMUMeasurements,
+                                 const EKF_AttitudeCache *cache,
                                  float *Fn,
                                  float *Fb);
 

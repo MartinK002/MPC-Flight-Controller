@@ -2,10 +2,10 @@
 #include "matops.h"
 
 
-
+const float Q[Q_NUM_NON_ZERO_ELEMENTS];
 
 // column index of element in value array Fn
-const uint8_t colIdxFn[EKF_FN_NON_ZERO_ELEMENTS] = 
+const uint8_t Fn_col[EKF_FN_NON_ZERO_ELEMENTS] = 
 {
     0,3, 1,4, 2,5, 3,8, 4,8, 5,8, 6, 7,8, 8 
 };
@@ -32,6 +32,7 @@ const uint8_t rowLenFb[6] = {
         5, 5, 5, 3, 2, 2
 };
 
+
 EKF_status_enum EKF_propagate(const float *x_hat0, 
                               const float *P0, 
                               const float *IMUMeasurements, 
@@ -40,17 +41,22 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
 {
     EKF_status_enum ekferr;
 
+    EKF_AttitudeCache attitudeTermCache;
+    EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
 
-    float Fn[EKF_FN_NON_ZERO_ELEMENTS];
-    float Fb[EKF_FB_NON_ZERO_ELEMENTS];
-    EKF_get_sys_jacobian(x_hat0, IMUMeasurements, Fn, Fb);
-
-    float PNew[EKF_NUM_ERR_STATES*EKF_NUM_ERR_STATES] = {0};
+    /* State vector update */
+    prior_update_xhat(x_hat0, IMUMeasurements, &attitudeTermCache, x_hatNew);
 
 
     /* Covariance propagation F*P*F' + Q */
+
+
     // FnPnFn' + FnPnbFb' + (FnPnbFb')' + FbPbFb' + Qnn = Pnn
     // Allocating all partitions of P0
+    float Fn[EKF_FN_NON_ZERO_ELEMENTS];
+    float Fb[EKF_FB_NON_ZERO_ELEMENTS];
+    EKF_get_sys_jacobian(x_hat0, IMUMeasurements, &attitudeTermCache, Fn, Fb);
+
     float Pnn[PNN_NUM_ROWS*PNN_NUM_COLS];
     for (size_t i = 0; i < PNN_NUM_ROWS; i++)
     {
@@ -69,7 +75,7 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     for (size_t i = 0; i < PBB_NUM_ROWS; i++)
     {
         for(size_t j = 0; j < PBB_NUM_COLS; j++)
-            Pbb[IDX(i,j,PNB_NUM_COLS)] = P0[IDX(i+PNN_NUM_ROWS,j+PNN_NUM_COLS,P_NUM_COLS)];
+            Pbb[IDX(i,j,PBB_NUM_COLS)] = P0[IDX(i+PNN_NUM_ROWS,j+PNN_NUM_COLS,P_NUM_COLS)];
     }
 
 
@@ -101,7 +107,8 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
             }
 
             PnnNew[IDX(i,j,PNN_NUM_COLS)] += sum;
-            PnnNew[IDX(j,i,PNN_NUM_COLS)] += sum;  // symmetry
+            if(i!=j)
+                PnnNew[IDX(j,i,PNN_NUM_COLS)] += sum;  // symmetry
         }
     }
 
@@ -224,20 +231,32 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     }
     
     // Pbb stays the same
+    for (size_t i = 0; i < PBB_NUM_ROWS; i++)
+    {
+        for(size_t j = 0; j < PBB_NUM_COLS; j++)
+        {
+            PNew[IDX(i+PNN_NUM_ROWS, j+PNN_NUM_COLS, P_NUM_COLS)] = Pbb[IDX(i, j, PBB_NUM_COLS)];
+        }
+    }
 
     /* Process noise covariance increment */
-    // tba
+    for (size_t i = 0; i < Q_NUM_NON_ZERO_ELEMENTS; i++){
+        uint8_t row = QrowIdx[i];
+        uint8_t col = QcolIdx[i];
 
-    /* State vector update */
-    prior_update_xhat(x_hat0, IMUMeasurements, x_hatNew);
+        PNew[IDX(row, col, P_NUM_COLS)] += Q[i];
+        if(row != col)
+            PNew[IDX(col, row, P_NUM_COLS)] += Q[i];
+    }
 
-
+    return EKF_OK;
 }
 
-inline void EKF_get_sys_jacobian(const float *x_hat0,
-                                 const float *IMUMeasurements,
-                                 float *Fn,
-                                 float *Fb)
+static inline void EKF_get_sys_jacobian(const float *x_hat0,
+                                        const float *IMUMeasurements,
+                                        const EKF_AttitudeCache *cache,
+                                        float *Fn,
+                                        float *Fb)
 {
 
     // NOTE: this function outputs the values of the system jacobian
@@ -251,7 +270,7 @@ inline void EKF_get_sys_jacobian(const float *x_hat0,
     //
     // Only Fn and Fb are returned in row array form contatining non-zero elements
 
-    /* Precomputing commonly used terms*/
+    /* Precomputing like terms */
     const float dt = EKF_DISC_PERIOD;
 
     // bias corrected accelerometer measurements on x y and z axes
@@ -259,39 +278,40 @@ inline void EKF_get_sys_jacobian(const float *x_hat0,
     float fc2 = (IMUMeasurements[1] - x_hat0[11]);
     float fc3 = (IMUMeasurements[2] - x_hat0[12]);
 
-    // quat at indexes q0 -> 6 q1 -> 7 q2 -> 8 q3 -> 9
-    float q0 = x_hat0[6];
-    float q1 = x_hat0[7];
-    float q2 = x_hat0[8];
-    float q3 = x_hat0[9];
-
-    float q1q1 = 2.0f*q1*q1;
-    float q2q2 = 2.0f*q2*q2;
-    float q3q3 = 2.0f*q3*q3;
-
-    float q0q1 = 2.0f*q1*q0;
-    float q0q2 = 2.0f*q2*q0;
-    float q0q3 = 2.0f*q3*q0;
-
-    float q1q2 = 2.0f*q1*q2;
-    float q1q3 = 2.0f*q1*q3;
-    float q2q3 = 2.0f*q2*q3;
-
-    float r11 = (1.0f - (q2q2 + q3q3))*dt;
-    float r12 = ((q1q2 - q0q3))*dt;
-    float r13 = ((q1q3 + q0q2))*dt;
-    float r22 = (1.0f - (q1q1 + q3q3))*dt;
-    float r23 = ((q2q3 - q0q1))*dt;
-    float r33 = (1.0f - (q1q1 + q2q2))*dt;
+    float r11 = cache->r11*dt;
+    float r12 = cache->r12*dt;
+    float r13 = cache->r13*dt;
+    float r21 = cache->r21*dt;
+    float r22 = cache->r22*dt;
+    float r23 = cache->r23*dt;
+    float r31 = cache->r31*dt;
+    float r32 = cache->r32*dt;
+    float r33 = cache->r33*dt;
 
     // bias corrected gyroscope readings (pre-scaling by deltaT to save compute)
-    float omegac1 = (IMUMeasurements[3] - x_hat0[13])*dt;
-    float omegac2 = (IMUMeasurements[4] - x_hat0[14])*dt;
-    float omegac3 = (IMUMeasurements[5] - x_hat0[15])*dt;
+    float dtomegac1 = (IMUMeasurements[3] - x_hat0[13])*dt;
+    float dtomegac2 = (IMUMeasurements[4] - x_hat0[14])*dt;
+    float dtomegac3 = (IMUMeasurements[5] - x_hat0[15])*dt;
 
     float fc2r13 = fc2*r13;
     float fc3r12 = fc3*r12;
     float fc1r23 = fc1*r23;
+    float fc2r23 = fc2*r23;
+    float fc3r22 = fc3*r22;
+    float fc2r33 = fc2*r33;
+    float fc3r32 = fc3*r32;
+    float fc1r13 = fc1*r13;
+    float fc3r11 = fc3*r11;
+    float fc1r12 = fc1*r12;
+    float fc2r11 = fc2*r11;
+    float fc3r21 = fc3*r21;
+    float fc1r22 = fc1*r22;
+    float fc2r21 = fc2*r21;
+    float fc1r33 = fc1*r33;
+    float fc3r31 = fc3*r31;
+    float fc1r32 = fc1*r32;
+    float fc2r31 = fc2*r31;
+
 
     /* Assembling output arrays */
     // non-zero elements of Fn in row array
@@ -304,43 +324,43 @@ inline void EKF_get_sys_jacobian(const float *x_hat0,
         1.0f,
         dt,
         1.0f,
-        (fc2*r13 - fc3*r12),
+        (fc2r13 - fc3r12),
         1.0f,
-        (fc2*r23 - fc3*r22),
+        (fc2r23 - fc3r22),
         1.0f,
-        -(fc3*r23 - fc2*r33),
+        (fc2r33 - fc3r32),
         1.0f,
         1.0f,
-        -omegac3,
-        omegac2 + 1.0f
+        -dtomegac3,
+        dtomegac2 + 1.0f
     };
     memcpy(Fn, FnBuff, sizeof(FnBuff));
 
     // non-zero elements of Fb in row array
     float FbBuff[EKF_FB_NON_ZERO_ELEMENTS] = 
     {
-        -(fc1*r13 - fc3*r11),
-        (fc1*r12 - fc2*r11),
-        -r11,
-        -r12,
-        -r13,
-        (fc3*r12 - fc1*r23),
-        -(fc2*r12 - fc1*r22),
-        -r12,
-        -r22,
-        -r23,
-        (fc3*r13 - fc1*r33),
-        -(fc2*r13 - fc1*r23),
-        -r13,
-        -r23,
-        -r33,
-        omegac3,
-        -omegac2,
-        -dt,
-        omegac1,
-        -dt,
-        -omegac1,
-        -dt,
+                -(fc1r13 - fc3r11),
+                (fc1r12 - fc2r11),
+                -r11,
+                -r12,
+                -r13,
+                -(fc1r23 - fc3r21),
+                (fc1r22 - fc2r21),
+                -r21,
+                -r22,
+                -r23,
+                -(fc1r33 - fc3r31),
+                 (fc1r32 - fc2r31),
+                -r31,
+                -r32,
+                -r33,
+             dtomegac3,
+            -dtomegac2,
+                    -dt,
+             dtomegac1,
+                    -dt,
+            -dtomegac1,
+                    -dt
     };
     memcpy(Fb, FbBuff, sizeof(FbBuff));
 
@@ -349,6 +369,7 @@ inline void EKF_get_sys_jacobian(const float *x_hat0,
 
 static inline void prior_update_xhat(const float *x_hat0,
                                      const float *IMUMeasurements,
+                                     const EKF_AttitudeCache *cache,
                                      float *x_hat)
 {
     // This function performs the prior update of the nominal states
@@ -356,7 +377,7 @@ static inline void prior_update_xhat(const float *x_hat0,
     // Biases are modelled as random walk and thus are not updated explicitly in this stage
 
     const float dt = EKF_DISC_PERIOD;
-    const float g[3] = {0, 0, 9.81f};
+    const float g[3] = {0.0f, 0.0f, 9.81f};
     mat_op_err_enum merr;
 
     /* Position update */
@@ -376,28 +397,19 @@ static inline void prior_update_xhat(const float *x_hat0,
     float q3 = x_hat0[9];
     float q[4] = {q0, q1, q2, q3};
 
-    float q1q1 = 2.0f*q1*q1;
-    float q2q2 = 2.0f*q2*q2;
-    float q3q3 = 2.0f*q3*q3;
-
-    float q0q1 = 2.0f*q1*q0;
-    float q0q2 = 2.0f*q2*q0;
-    float q0q3 = 2.0f*q3*q0;
-
-    float q1q2 = 2.0f*q1*q2;
-    float q1q3 = 2.0f*q1*q3;
-    float q2q3 = 2.0f*q2*q3;
-
-    float r11 = (1.0f - (q2q2 + q3q3));
-    float r12 = ((q1q2 - q0q3));
-    float r13 = ((q1q3 + q0q2));
-    float r22 = (1.0f - (q1q1 + q3q3));
-    float r23 = ((q2q3 - q0q1));
-    float r33 = (1.0f - (q1q1 + q2q2));
+    float r11 = cache->r11;
+    float r12 = cache->r12;
+    float r13 = cache->r13;
+    float r21 = cache->r21;
+    float r22 = cache->r22;
+    float r23 = cache->r23;
+    float r31 = cache->r31;
+    float r32 = cache->r32;
+    float r33 = cache->r33;
 
     float R[9] = {r11, r12, r13,
-                  r12, r22, r23,
-                  r13, r23, r33};
+                  r21, r22, r23,
+                  r31, r32, r33};
 
     float rot_fc[3];
     merr = mat_mul(R, fc, rot_fc, 3, 3, 3, 1);
@@ -414,10 +426,10 @@ static inline void prior_update_xhat(const float *x_hat0,
     float halfOmegac2 = 0.5f*(IMUMeasurements[4] - x_hat0[14]);
     float halfOmegac3 = 0.5f*(IMUMeasurements[5] - x_hat0[15]);
 
-    float Omega[16] = { 0, -halfOmegac1, -halfOmegac2, -halfOmegac3,
-                     halfOmegac1, 0, halfOmegac3, -halfOmegac2,
-                     halfOmegac2, -halfOmegac3, 0, halfOmegac1,
-                     halfOmegac3, halfOmegac2, -halfOmegac1, 0};
+    float Omega[16] = { 0.0f, -halfOmegac1, -halfOmegac2, -halfOmegac3,
+                     halfOmegac1, 0.0f, halfOmegac3, -halfOmegac2,
+                     halfOmegac2, -halfOmegac3, 0.0f, halfOmegac1,
+                     halfOmegac3, halfOmegac2, -halfOmegac1, 0.0f};
 
     float qdot[4];
     float qNew[4];
@@ -437,4 +449,44 @@ static inline void prior_update_xhat(const float *x_hat0,
 
     
     return;
+}
+
+static inline void EKF_precompute_attitude_cache(const float *x_hat, 
+                                                EKF_AttitudeCache *c)
+{
+
+    float q0, q1, q2, q3;
+
+    float q1q1, q2q2, q3q3;
+    float q0q1, q0q2, q0q3;
+    float q1q2, q1q3, q2q3;
+
+    q0 = x_hat[6];
+    q1 = x_hat[7];
+    q2 = x_hat[8];
+    q3 = x_hat[9];
+
+    q1q1 = 2.0f*q1*q1;
+    q2q2 = 2.0f*q2*q2;
+    q3q3 = 2.0f*q3*q3;
+
+    q0q1 = 2.0f*q0*q1;
+    q0q2 = 2.0f*q0*q2;
+    q0q3 = 2.0f*q0*q3;
+
+    q1q2 = 2.0f*q1*q2;
+    q1q3 = 2.0f*q1*q3;
+    q2q3 = 2.0f*q2*q3;
+
+    c->r11 = 1.0f - (q2q2 + q3q3);
+    c->r12 = q1q2 - q0q3;
+    c->r13 = q1q3 + q0q2;
+
+    c->r21 = q1q2 + q0q3;
+    c->r22 = 1.0f - (q1q1 + q3q3);
+    c->r23 = q2q3 - q0q1;
+
+    c->r31 = q1q3 - q0q2;
+    c->r32 = q2q3 + q0q1;
+    c->r33 = 1.0f - (q1q1 + q2q2);
 }
