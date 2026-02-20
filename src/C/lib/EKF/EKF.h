@@ -1,18 +1,34 @@
 #ifndef EKF_H
 #define EKF_H
 
+// includes of dependencies
 #include <stdbool.h>
+#include "matops.h"
 
+// definition of runtime frequency
 #define EKF_RUNTIME_FREQ 100.0f
 #define EKF_DISC_PERIOD (1.0f / EKF_RUNTIME_FREQ)
 
-// number of states
-// x = [pos vel quat biasA biasG biasM biasBaro]
-// delta x = [pos vel errQuat biasA biasG biasM biasBaro]
+// definition of dimensions of various matrices and vectors
+//
+// NOTE: state vector layout is as follows
+//      x = [pos(3x1) vel(3x1) quat(4x1) biasA(3x1) biasG(3x1) biasM(3x1) biasBaro(1x1)] -> 20x1
+//  index     (0:2)     (3:5)    (6:9)    (10:12)    (13:15)    (16:18)      (19)
+//
+//      delta x = [pos(3x1) vel(3x1) errQuat(3x1) biasA(3x1) biasG(3x1) biasM(3x1) biasBaro(1x1)] -> 19x1
+//  index           (0:2)     (3:5)     (6:8)       (9:11)    (12:14)     (15:17)      (18)
+//
+//
 #define EKF_NUM_ERR_STATES 19U
 #define EKF_NUM_NOM_STATES 20U
 #define EKF_NUM_NAV_STATES 9U
 #define EKF_NUM_BIAS_STATES 10U
+
+#define EKF_NUM_POSSIBLE_MEASUREMENTS 3U
+#define EKF_GPS_MEAS_DIM 6U
+#define EKF_MAG_MEAS_DIM 3U
+#define EKF_BARO_MEAS_DIM 1U
+#define EKF_MAX_MEAS_DIM EKF_GPS_MEAS_DIM
 
 #define EKF_FN_NON_ZERO_ELEMENTS 16U
 #define EKF_FB_NON_ZERO_ELEMENTS 22U
@@ -29,9 +45,25 @@
 #define PBB_NUM_ROWS EKF_NUM_BIAS_STATES
 #define PBB_NUM_COLS EKF_NUM_BIAS_STATES
 
+// mag field unit vector parameters for Zagreb (normalized, NED frame)
+#define SIN_I 0.8876f
+#define COS_I 0.4604f
+#define SIN_D 0.0857f
+#define COS_D 0.9963f
+
+#define MAG_X (COS_I*COS_D)
+#define MAG_Y (COS_I*SIN_D)
+#define MAG_Z SIN_I
+
+// barometer params
+#define ACCEL_DUE_GRAV 9.81f
+#define PRESS_ASL 101325.0f
+#define TEMP_LAPSE 0.0065f
+#define GAS_CONST 287.0057f
+#define T0 288.15f
+
 #define Q_NUM_NON_ZERO_ELEMENTS 10U
 
-//const float Q[EKF_NUM_ERR_STATES*EKF_NUM_ERR_STATES];
 const uint8_t QrowIdx[Q_NUM_NON_ZERO_ELEMENTS];
 const uint8_t QcolIdx[Q_NUM_NON_ZERO_ELEMENTS];
 
@@ -44,25 +76,35 @@ const uint8_t Fb_col[EKF_FB_NON_ZERO_ELEMENTS];
 const uint8_t rowPtrFb[9];
 const uint8_t rowLenFb[9];
 
+// enum definitions
 typedef enum
 {
     EKF_OK = 1,
+    EKF_OK_NO_MEAS_UPDATE = 2,
     EKF_ERR = -1,
 } EKF_status_enum;
 
 typedef enum
 {
+    EKF_OK_NO_MEAS = -1,
     EKF_MEAS_GPS = 0,
-    EKF_MEAS_BARO = 1,
-    EKF_MEAS_MAG = 2,
-} EKF_meas_enum;
+    EKF_MEAS_MAG = 1,
+    EKF_MEAS_BARO = 2,
+    
+} EKF_measurement_type;
 
-typedef struct 
-{
-    EKF_meas_enum measEnumerator;
-} EKF_meas_indexes;
-
+// struct definitions
 typedef struct
+{
+    float y[EKF_MAX_MEAS_DIM];              // value vector of measurement
+    EKF_measurement_type measurementType;   // measurement type
+    size_t dim;                             // dimension of y (how many elements aren't padding)
+    bool measurementAvailable;
+
+} EKF_measurement;
+
+
+typedef struct  // for storing like terms in jacobian and state prop functions to save compute
 {
     
     float r11, r12, r13;
@@ -78,7 +120,7 @@ typedef struct
 // general EKF wrapper to be called in RTOS task
 EKF_status_enum EKF_wrapper(const bool initilize,
                             float *x_hat,
-                            float *P);
+                            float *PNew);
 
 // propagate ekf one step
 EKF_status_enum EKF_propagate(const float *x_hat0, 
@@ -91,8 +133,7 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
 EKF_status_enum EKF_innovate(const float *x_hat0, 
                              const float *P0, 
                              const float *IMUMeasurements,
-                             const float *sensorMeasurements,
-                             const EKF_meas_indexes *measurementIndexes,
+                             const EKF_measurement *measurements,
                              float *x_hatNew, 
                              float *PNew);
 
@@ -106,7 +147,7 @@ inline void EKF_get_sys_jacobian(const float *x_hat0,
 // get measurement model jacobian for arrived measurements                        
 EKF_status_enum EKF_get_measurement_jacobian(const float *x_hat0,
                                              const float *IMUMeasurements,
-                                             const EKF_meas_indexes *measurementIndexes,
+                                             const EKF_measurement *measurements,
                                              float *H);
 
 

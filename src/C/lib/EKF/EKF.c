@@ -1,5 +1,4 @@
 #include "EKF.h"
-#include "matops.h"
 
 
 const float Q[Q_NUM_NON_ZERO_ELEMENTS];
@@ -19,7 +18,7 @@ const uint8_t rowLenFn[9] = {
 };
 
 // column index of element in value array Fb
-const uint8_t colIdxFb[EKF_FB_NON_ZERO_ELEMENTS] = 
+const uint8_t Fb_col[EKF_FB_NON_ZERO_ELEMENTS] = 
 {
     0,1,2,3,4, 0,1,2,3,4, 0,1,2,3,4, 0,1,3, 1,4, 0,5
 };
@@ -33,6 +32,7 @@ const uint8_t rowLenFb[6] = {
 };
 
 
+// Propagate EKF one step
 EKF_status_enum EKF_propagate(const float *x_hat0, 
                               const float *P0, 
                               const float *IMUMeasurements, 
@@ -45,10 +45,10 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
 
     /* State vector update */
-    prior_update_xhat(x_hat0, IMUMeasurements, &attitudeTermCache, x_hatNew);
+    EKF_prior_update_xhat(x_hat0, IMUMeasurements, &attitudeTermCache, x_hatNew);
 
 
-    /* Covariance propagation F*P*F' + Q */
+    /* Covariance propagation F*P0*F' + Q */
 
 
     // FnPnFn' + FnPnbFb' + (FnPnbFb')' + FbPbFb' + Qnn = Pnn
@@ -226,7 +226,7 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
         for(size_t j = 0; j < PNB_NUM_COLS; j++)
         {
             PNew[IDX(i, j+PNN_NUM_COLS, P_NUM_COLS)] = PnbNew[IDX(i, j, PNB_NUM_COLS)];
-            PNew[IDX(j + PNN_NUM_COLS, i, P_NUM_COLS)] = PnbNew[IDX(i, j, PNB_NUM_COLS)];
+            PNew[IDX(j + PNN_NUM_COLS, i, P_NUM_COLS)] = PnbNew[IDX(i, j, PNB_NUM_COLS)]; // add transpose immediately
         }
     }
     
@@ -264,7 +264,7 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
     //
     // The partition used is as follows:
     //
-    // F(9x9)       |     Fb(9x10)
+    // Fn(9x9)      |     Fb(9x10)
     //--------------+--------------
     // 0(10x9)      |     I(10x10)
     //
@@ -278,39 +278,39 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
     float fc2 = (IMUMeasurements[1] - x_hat0[11]);
     float fc3 = (IMUMeasurements[2] - x_hat0[12]);
 
-    float r11 = cache->r11*dt;
-    float r12 = cache->r12*dt;
-    float r13 = cache->r13*dt;
-    float r21 = cache->r21*dt;
-    float r22 = cache->r22*dt;
-    float r23 = cache->r23*dt;
-    float r31 = cache->r31*dt;
-    float r32 = cache->r32*dt;
-    float r33 = cache->r33*dt;
+    float r11dt = cache->r11*dt;
+    float r12dt = cache->r12*dt;
+    float r13dt = cache->r13*dt;
+    float r21dt = cache->r21*dt;
+    float r22dt = cache->r22*dt;
+    float r23dt = cache->r23*dt;
+    float r31dt = cache->r31*dt;
+    float r32dt = cache->r32*dt;
+    float r33dt = cache->r33*dt;
 
     // bias corrected gyroscope readings (pre-scaling by deltaT to save compute)
     float dtomegac1 = (IMUMeasurements[3] - x_hat0[13])*dt;
     float dtomegac2 = (IMUMeasurements[4] - x_hat0[14])*dt;
     float dtomegac3 = (IMUMeasurements[5] - x_hat0[15])*dt;
 
-    float fc2r13 = fc2*r13;
-    float fc3r12 = fc3*r12;
-    float fc1r23 = fc1*r23;
-    float fc2r23 = fc2*r23;
-    float fc3r22 = fc3*r22;
-    float fc2r33 = fc2*r33;
-    float fc3r32 = fc3*r32;
-    float fc1r13 = fc1*r13;
-    float fc3r11 = fc3*r11;
-    float fc1r12 = fc1*r12;
-    float fc2r11 = fc2*r11;
-    float fc3r21 = fc3*r21;
-    float fc1r22 = fc1*r22;
-    float fc2r21 = fc2*r21;
-    float fc1r33 = fc1*r33;
-    float fc3r31 = fc3*r31;
-    float fc1r32 = fc1*r32;
-    float fc2r31 = fc2*r31;
+    float fc2r13dt = fc2*r13dt;
+    float fc3r12dt = fc3*r12dt;
+    float fc1r23dt = fc1*r23dt;
+    float fc2r23dt = fc2*r23dt;
+    float fc3r22dt = fc3*r22dt;
+    float fc2r33dt = fc2*r33dt;
+    float fc3r32dt = fc3*r32dt;
+    float fc1r13dt = fc1*r13dt;
+    float fc3r11dt = fc3*r11dt;
+    float fc1r12dt = fc1*r12dt;
+    float fc2r11dt = fc2*r11dt;
+    float fc3r21dt = fc3*r21dt;
+    float fc1r22dt = fc1*r22dt;
+    float fc2r21dt = fc2*r21dt;
+    float fc1r33dt = fc1*r33dt;
+    float fc3r31dt = fc3*r31dt;
+    float fc1r32dt = fc1*r32dt;
+    float fc2r31dt = fc2*r31dt;
 
 
     /* Assembling output arrays */
@@ -324,11 +324,11 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
         1.0f,
         dt,
         1.0f,
-        (fc2r13 - fc3r12),
+        (fc2r13dt - fc3r12dt),
         1.0f,
-        (fc2r23 - fc3r22),
+        (fc2r23dt - fc3r22dt),
         1.0f,
-        (fc2r33 - fc3r32),
+        (fc2r33dt - fc3r32dt),
         1.0f,
         1.0f,
         -dtomegac3,
@@ -339,21 +339,21 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
     // non-zero elements of Fb in row array
     float FbBuff[EKF_FB_NON_ZERO_ELEMENTS] = 
     {
-                -(fc1r13 - fc3r11),
-                (fc1r12 - fc2r11),
-                -r11,
-                -r12,
-                -r13,
-                -(fc1r23 - fc3r21),
-                (fc1r22 - fc2r21),
-                -r21,
-                -r22,
-                -r23,
-                -(fc1r33 - fc3r31),
-                 (fc1r32 - fc2r31),
-                -r31,
-                -r32,
-                -r33,
+                -(fc1r13dt - fc3r11dt),
+                (fc1r12dt - fc2r11dt),
+                -r11dt,
+                -r12dt,
+                -r13dt,
+                -(fc1r23dt - fc3r21dt),
+                (fc1r22dt - fc2r21dt),
+                -r21dt,
+                -r22dt,
+                -r23dt,
+                -(fc1r33dt - fc3r31dt),
+                 (fc1r32dt - fc2r31dt),
+                -r31dt,
+                -r32dt,
+                -r33dt,
              dtomegac3,
             -dtomegac2,
                     -dt,
@@ -367,7 +367,7 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
     return;
 }
 
-static inline void prior_update_xhat(const float *x_hat0,
+static inline void EKF_prior_update_xhat(const float *x_hat0,
                                      const float *IMUMeasurements,
                                      const EKF_AttitudeCache *cache,
                                      float *x_hat)
@@ -390,12 +390,6 @@ static inline void prior_update_xhat(const float *x_hat0,
     float fc[3] = {(IMUMeasurements[0] - x_hat0[10]),
                    (IMUMeasurements[1] - x_hat0[11]),
                    (IMUMeasurements[2] - x_hat0[12])};
-
-    float q0 = x_hat0[6];
-    float q1 = x_hat0[7];
-    float q2 = x_hat0[8];
-    float q3 = x_hat0[9];
-    float q[4] = {q0, q1, q2, q3};
 
     float r11 = cache->r11;
     float r12 = cache->r12;
@@ -422,18 +416,24 @@ static inline void prior_update_xhat(const float *x_hat0,
     }
 
     /* Quaternion update */
+    float q0 = x_hat0[6];
+    float q1 = x_hat0[7];
+    float q2 = x_hat0[8];
+    float q3 = x_hat0[9];
+    float q[4] = {q0, q1, q2, q3};
+
     float halfOmegac1 = 0.5f*(IMUMeasurements[3] - x_hat0[13]);
     float halfOmegac2 = 0.5f*(IMUMeasurements[4] - x_hat0[14]);
     float halfOmegac3 = 0.5f*(IMUMeasurements[5] - x_hat0[15]);
 
-    float Omega[16] = { 0.0f, -halfOmegac1, -halfOmegac2, -halfOmegac3,
-                     halfOmegac1, 0.0f, halfOmegac3, -halfOmegac2,
-                     halfOmegac2, -halfOmegac3, 0.0f, halfOmegac1,
-                     halfOmegac3, halfOmegac2, -halfOmegac1, 0.0f};
+    float halfOmega[16] = { 0.0f, -halfOmegac1, -halfOmegac2, -halfOmegac3,
+                            halfOmegac1, 0.0f, halfOmegac3, -halfOmegac2,
+                            halfOmegac2, -halfOmegac3, 0.0f, halfOmegac1,
+                            halfOmegac3, halfOmegac2, -halfOmegac1, 0.0f};
 
     float qdot[4];
     float qNew[4];
-    merr = mat_mul(Omega, q, qdot, 4, 4, 4, 1);
+    merr = mat_mul(halfOmega, q, qdot, 4, 4, 4, 1);
     for(size_t i = 0; i < 4; i++)
         qNew[i] = q[i] + qdot[i]*dt;
 
@@ -451,8 +451,8 @@ static inline void prior_update_xhat(const float *x_hat0,
     return;
 }
 
-static inline void EKF_precompute_attitude_cache(const float *x_hat, 
-                                                EKF_AttitudeCache *c)
+static inline void EKF_precompute_attitude_cache(const float *x_hat0, 
+                                                 EKF_AttitudeCache *c)
 {
 
     float q0, q1, q2, q3;
@@ -461,10 +461,10 @@ static inline void EKF_precompute_attitude_cache(const float *x_hat,
     float q0q1, q0q2, q0q3;
     float q1q2, q1q3, q2q3;
 
-    q0 = x_hat[6];
-    q1 = x_hat[7];
-    q2 = x_hat[8];
-    q3 = x_hat[9];
+    q0 = x_hat0[6];
+    q1 = x_hat0[7];
+    q2 = x_hat0[8];
+    q3 = x_hat0[9];
 
     q1q1 = 2.0f*q1*q1;
     q2q2 = 2.0f*q2*q2;
@@ -489,4 +489,107 @@ static inline void EKF_precompute_attitude_cache(const float *x_hat,
     c->r31 = q1q3 - q0q2;
     c->r32 = q2q3 + q0q1;
     c->r33 = 1.0f - (q1q1 + q2q2);
+}
+
+EKF_status_enum EKF_innovate(const float *x_hat0, 
+                             const float *P0, 
+                             const float *IMUMeasurements,
+                             const EKF_measurement *singleMeasurement,
+                             float *x_hatNew, 
+                             float *PNew)
+{
+ 
+    // unpack measurements into y
+    float y[EKF_MAX_MEAS_DIM];
+    size_t dimY = singleMeasurement->dim;
+    for(size_t i = 0; i < dimY; i++)
+        y[i] = singleMeasurement->y[i];
+
+
+    // get model measurements
+    float y_hat[EKF_MAX_MEAS_DIM];
+    EKF_get_model_measurements(x_hat0, singleMeasurement, y_hat);
+
+
+    // get residual
+    float r[EKF_MAX_MEAS_DIM];
+    for(size_t i = 0; i < dimY; i++)
+        r[i] = y[i] - y_hat[i];
+
+    
+
+
+
+
+}
+
+
+static inline void EKF_get_model_measurements(const float *x_hat0,
+                                              const EKF_measurement *singleMeasurement,
+                                              float *y_hat)
+{
+    switch (singleMeasurement->measurementType)
+    {
+    
+        // GPS measures pos and vel directly
+        case EKF_MEAS_GPS:
+        {
+            for(size_t i = 0; i < singleMeasurement->dim; i++)
+                y_hat[i] = x_hat0[i];
+            
+                break;
+        }
+
+        // mag measures magnetic vector in body frame
+        case EKF_MEAS_MAG:
+        {
+            float magVectNED[3] = {MAG_X, MAG_Y, MAG_Z};
+
+            EKF_AttitudeCache attitudeTermCache;
+            EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
+
+            // DCM parameters for quaternion in x which is from body to NED
+            float r11 = attitudeTermCache.r11;
+            float r12 = attitudeTermCache.r12;
+            float r13 = attitudeTermCache.r13;
+
+            float r21 = attitudeTermCache.r21;
+            float r22 = attitudeTermCache.r22;
+            float r23 = attitudeTermCache.r23;
+
+            float r31 = attitudeTermCache.r31;
+            float r32 = attitudeTermCache.r32;
+            float r33 = attitudeTermCache.r33;
+
+            // quat is body to NED frame, we transpose immediately to get inverse rotation
+            float R_NED2body[9] = {
+                r11, r21, r31,
+                r12, r22, r32,
+                r13, r23, r33
+            };
+            float magVectBody[3];
+            mat_op_err_enum merr;
+            merr = mat_mul(R_NED2body, magVectNED, magVectBody, 3, 3, 3, 1);
+
+            float magBias[3] = {x_hat0[16], x_hat0[17], x_hat0[18]};
+            for(size_t i = 0; i < EKF_MAG_MEAS_DIM; i++)
+            {
+                y_hat[i] = magVectBody[i] + magBias[i];
+            }
+
+            break;
+        }
+
+        case EKF_MEAS_BARO:
+        {
+            float h = -x_hat0[2];
+            y_hat[0] = PRESS_ASL * powf((1 - TEMP_LAPSE/T0 * h), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
+            break;
+        }
+
+        default:
+            return;
+            
+    }
+    return;
 }
