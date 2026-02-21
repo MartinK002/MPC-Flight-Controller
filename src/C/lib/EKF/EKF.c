@@ -1,8 +1,12 @@
 #include "EKF.h"
 
 
+/* Covariance matrices */
 const float Q[Q_NUM_NON_ZERO_ELEMENTS];
+const float R_baro;
 
+
+/* System jacobians */
 // column index of element in value array Fn
 const uint8_t Fn_col[EKF_FN_NON_ZERO_ELEMENTS] = 
 {
@@ -29,6 +33,22 @@ const uint8_t rowPtrFb[6] = {
 // number of nonzeros in row i of Fb
 const uint8_t rowLenFb[6] = {
         5, 5, 5, 3, 2, 2
+};
+
+
+/* Measurement jacobians */
+// column index of element in value array Hmag
+const uint8_t Hmag_col[EKF_HMAG_NON_ZERO_ELEMENTS] = 
+{
+    7,8,15, 6,8,16, 6,7,17
+};
+// starting indexes of row in value array Hmag
+const uint8_t rowPtrHmag[3] = {
+    0, 3, 6
+};
+// number of nonzeros in row i of Hmag
+const uint8_t rowLenHmag[3] = {
+        3, 3, 3
 };
 
 
@@ -516,10 +536,34 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
 
-    
+    // get kalman gain
+    switch(singleMeasurement->measurementType)
+    {
+        case(EKF_MEAS_GPS):
+        {
+            float K[EKF_GPS_MEAS_DIM*EKF_NUM_ERR_STATES];
+            EKF_get_kalman_gain_GPS(x_hat0, P0, K);
+            break;
+        }
 
+        case(EKF_MEAS_MAG):
+        {
+            float K[EKF_MAG_MEAS_DIM*EKF_NUM_ERR_STATES];
+            EKF_get_kalman_gain_mag(x_hat0, P0, K);
+            break;
+        }
 
+        case(EKF_MEAS_BARO):
+        {
+            float K[EKF_BARO_MEAS_DIM*EKF_NUM_ERR_STATES];
+            EKF_get_kalman_gain_baro(x_hat0, P0, K);
+        }
 
+        default:
+            return;
+    }
+
+    return;
 
 }
 
@@ -583,7 +627,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
         case EKF_MEAS_BARO:
         {
             float h = -x_hat0[2];
-            y_hat[0] = PRESS_ASL * powf((1 - TEMP_LAPSE/T0 * h), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
+            y_hat[0] = PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (h + ALT_ASL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
             break;
         }
 
@@ -593,3 +637,84 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
     }
     return;
 }
+
+static inline void EKF_get_kalman_gain_GPS(const float *x_hat0,
+                                           const float *P0,
+                                           float *K)
+{
+    // NOTE: H_gps has the structure:
+    //       H_gps = [eye(6), zeros(1:6, 7:end)];
+    //       because of this H_gps*P0*H_gps' = P0(1:6, 1:6)
+    float S_GPS[EKF_GPS_MEAS_DIM*EKF_GPS_MEAS_DIM] = {0};
+
+    for(size_t i = 0; i < EKF_GPS_MEAS_DIM; i++)
+    {
+        for(size_t j = i; j < EKF_GPS_MEAS_DIM; j++)
+        {
+            float val = P0[IDX(i, j, P_NUM_COLS)];
+
+            if(i == j)
+                val += R_GPS[i];
+
+            S_GPS[IDX(i, j, EKF_GPS_MEAS_DIM)] = val;
+
+            if(i != j)
+                S_GPS[IDX(j, i, EKF_GPS_MEAS_DIM)] = val;
+        }
+    }
+
+    // get P*H'
+    float PHtranspose[EKF_NUM_ERR_STATES*EKF_GPS_MEAS_DIM] = {0};
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = 0; j < EKF_GPS_MEAS_DIM; j++)
+        {
+            PHtranspose[IDX(i, j, EKF_GPS_MEAS_DIM)] = P0[IDX(i, j, P_NUM_COLS)];
+        }
+    }
+
+    mat_op_err_enum merr;
+    float L[EKF_GPS_MEAS_DIM*EKF_GPS_MEAS_DIM];
+    merr = cholesky(S_GPS, L, EKF_GPS_MEAS_DIM);
+
+    float K[EKF_NUM_ERR_STATES*EKF_GPS_MEAS_DIM] = {0};
+
+
+    // KS = PH'
+    // KLL' = PH'
+    // 
+
+
+}
+
+static inline void EKF_get_kalman_gain_baro(const float *x_hat0, 
+                                            const float *P0, 
+                                            float *K)
+{
+    // This function handles getting the kalman gain K for the barometer update
+    // Due to specific structure of H_baro it is not stored outside the function like Hmag and the system jacobian
+    // Instead, sparsity of H_baro and the dimension of y_bar are exploited to derive analytical formulas
+
+    // get innovation covariance S_baro
+    float h = -x_hat0[2]; // relative height above ground
+    float c1 = TEMP_LAPSE/T0;
+    float c2 = ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE);
+
+    float P33 = P0[IDX(2,2, P_NUM_COLS)];
+    float P319 = P0[IDX(2,18, P_NUM_COLS)];
+    float P1919 = P0[IDX(18,18, P_NUM_COLS)];
+
+    float h_baro = PRESS_ASL * c1 * c2 * powf((1.0f - c1*(h+ALT_ASL)), (c2 - 1.0f));
+    float S_baro = h_baro*h_baro*P33 + 2.0f * h_baro * P319 + P1919 + R_baro;
+
+    // get kalman gain K
+    // we can get K directly (PH' in parenteses)
+    // we exploit the fact that S is scalar (trivial inversion)
+    float S_baro_reciprocal = 1.0f / S_baro;
+    for(size_t i = 0; i < P_NUM_ROWS; i++)
+        K[i] = (P0[IDX(i, 2, P_NUM_COLS)] * h_baro + P0[IDX(i, 18, P_NUM_COLS)]) * S_baro_reciprocal;
+
+    return;
+}
+
+static inline void get_gain_from_lin_sys(const float )
