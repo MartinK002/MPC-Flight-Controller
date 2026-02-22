@@ -2,7 +2,7 @@
 
 
 // Matrix add/subtract
-mat_op_err_enum mat_addsub(
+inline mat_op_err_enum mat_addsub(
              const float *A, 
              const float *B, 
              float *C, 
@@ -30,7 +30,7 @@ mat_op_err_enum mat_addsub(
 
 
 // Matrix multiplication
-mat_op_err_enum mat_mul(
+inline mat_op_err_enum mat_mul(
              const float *A, 
              const float *B, 
              float *C, 
@@ -71,7 +71,7 @@ mat_op_err_enum mat_mul(
 }
 
 // Dot product of vectors
-mat_op_err_enum dot_prod(
+inline mat_op_err_enum dot_prod(
              const float *A, 
              const float *B, 
              float *C,
@@ -102,7 +102,7 @@ mat_op_err_enum dot_prod(
 }
 
 // Cross product of vectors
-mat_op_err_enum cross_prod(
+inline mat_op_err_enum cross_prod(
              const float *A, 
              const float *B, 
              float *C)
@@ -119,7 +119,7 @@ mat_op_err_enum cross_prod(
 }
 
 // Euclidian norm of vector
-mat_op_err_enum norm2(
+inline mat_op_err_enum norm2(
         const float *A,
         float *result,
         size_t rowsA)
@@ -144,7 +144,7 @@ mat_op_err_enum norm2(
 }
 
 // Vector normalization
-mat_op_err_enum norm_vec(
+inline mat_op_err_enum norm_vec(
             const float *A,
             float *result,
             size_t rowsA,
@@ -179,7 +179,7 @@ mat_op_err_enum norm_vec(
 }
 
 // Matrix transposition
-mat_op_err_enum mat_transpose(const float *A,
+inline mat_op_err_enum mat_transpose(const float *A,
             float *result,
             size_t rowsA,
             size_t columnsA)
@@ -205,7 +205,7 @@ mat_op_err_enum mat_transpose(const float *A,
 
 // Cholesky decomposition
 /*NOTE: A must be symmetric, positive definite*/
-mat_op_err_enum cholesky(
+inline mat_op_err_enum cholesky(
             const float *A,
             float *L,
             size_t dimA)
@@ -250,7 +250,7 @@ mat_op_err_enum cholesky(
 }
 
 // quat to euler angles
-mat_op_err_enum quat_to_eul(
+inline mat_op_err_enum quat_to_eul(
     const float *q,   
     float *phi,       
     float *theta,     
@@ -284,7 +284,7 @@ mat_op_err_enum quat_to_eul(
     return MATH_ERR_OK;
 }
 
-mat_op_err_enum mat_scale(const float *A, 
+inline mat_op_err_enum mat_scale(const float *A, 
                           const float scale, 
                           float *res, 
                           size_t rows,
@@ -309,3 +309,33 @@ mat_op_err_enum mat_scale(const float *A,
     return MATH_ERR_OK;
 }
 
+inline mat_op_err_enum quat_mul(const float *q1,
+                                const float *q2,
+                                float *res)
+{
+    if (!q1 || !q2 || !res)
+        return MATH_ERR_NULL_PTR;
+
+    float q[4];
+
+    float a1 = q1[0];
+    float b1 = q1[1];
+    float c1 = q1[2];
+    float d1 = q1[3];
+
+    float a2 = q2[0];
+    float b2 = q2[1];
+    float c2 = q2[2];
+    float d2 = q2[3];
+
+    q[0] = a1*a2 - b1*b2 - c1*c2 - d1*d2;
+    q[1] = a1*b2 + b1*a2 + c1*d2 - d1*c2;
+    q[2] = a1*c2 - b1*d2 + c1*a2 + d1*b2;
+    q[3] = a1*d2 + b1*c2 - c1*b2 + d1*a2;
+
+    mat_op_err_enum merr = norm_vec(q, res, 4, 4);
+    if(merr != MATH_ERR_OK)
+        return merr;
+
+    return MATH_ERR_OK;
+}

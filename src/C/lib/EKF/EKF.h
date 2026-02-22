@@ -85,6 +85,8 @@ typedef enum
     EKF_OK = 1,
     EKF_OK_NO_MEAS_UPDATE = 2,
     EKF_ERR = -1,
+    EKF_ERR_CHOL_FAILED = -2,
+    EKF_ERR_DEFAULT_IN_INNOVATION = -3,
 } EKF_status_enum;
 
 typedef enum

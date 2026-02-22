@@ -4,6 +4,8 @@
 /* Covariance matrices */
 const float Q[Q_NUM_NON_ZERO_ELEMENTS];
 const float R_baro;
+const float R_mag[EKF_MAG_MEAS_DIM];
+const float R_GPS[EKF_GPS_MEAS_DIM];
 
 
 /* System jacobians */
@@ -518,7 +520,8 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
                              float *x_hatNew, 
                              float *PNew)
 {
- 
+    mat_op_err_enum merr;
+
     // unpack measurements into y
     float y[EKF_MAX_MEAS_DIM];
     size_t dimY = singleMeasurement->dim;
@@ -536,34 +539,39 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
 
+    
     // get kalman gain
+    float K[EKF_MAX_MEAS_DIM*EKF_NUM_ERR_STATES];
     switch(singleMeasurement->measurementType)
     {
         case(EKF_MEAS_GPS):
         {
-            float K[EKF_GPS_MEAS_DIM*EKF_NUM_ERR_STATES];
             EKF_get_kalman_gain_GPS(x_hat0, P0, K);
+            update_states(x_hat0, r, K, EKF_GPS_MEAS_DIM, x_hatNew);
             break;
         }
 
         case(EKF_MEAS_MAG):
         {
-            float K[EKF_MAG_MEAS_DIM*EKF_NUM_ERR_STATES];
             EKF_get_kalman_gain_mag(x_hat0, P0, K);
+            update_states(x_hat0, r, K, EKF_MAG_MEAS_DIM, x_hatNew);
             break;
         }
 
         case(EKF_MEAS_BARO):
         {
-            float K[EKF_BARO_MEAS_DIM*EKF_NUM_ERR_STATES];
             EKF_get_kalman_gain_baro(x_hat0, P0, K);
+            update_states(x_hat0, r, K, EKF_BARO_MEAS_DIM, x_hatNew);
+            break;
         }
 
         default:
-            return;
+            return EKF_ERR_DEFAULT_IN_INNOVATION;
     }
 
-    return;
+    // Joseph form update
+
+    return EKF_OK;
 
 }
 
@@ -592,7 +600,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
             EKF_AttitudeCache attitudeTermCache;
             EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
 
-            // DCM parameters for quaternion in x which is from body to NED
+            // DCM parameters for quaternion in x_hat0 which is from body to NED
             float r11 = attitudeTermCache.r11;
             float r12 = attitudeTermCache.r12;
             float r13 = attitudeTermCache.r13;
@@ -663,13 +671,13 @@ static inline void EKF_get_kalman_gain_GPS(const float *x_hat0,
         }
     }
 
-    // get P*H'
-    float PHtranspose[EKF_NUM_ERR_STATES*EKF_GPS_MEAS_DIM] = {0};
-    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    // get H*P
+    float HP[EKF_GPS_MEAS_DIM * EKF_NUM_ERR_STATES] = {0};
+    for(size_t i = 0; i < EKF_GPS_MEAS_DIM; i++)
     {
-        for(size_t j = 0; j < EKF_GPS_MEAS_DIM; j++)
+        for(size_t j = 0; j < EKF_NUM_ERR_STATES; j++)
         {
-            PHtranspose[IDX(i, j, EKF_GPS_MEAS_DIM)] = P0[IDX(i, j, P_NUM_COLS)];
+            HP[IDX(i, j, EKF_GPS_MEAS_DIM)] = P0[IDX(j, i, P_NUM_COLS)];
         }
     }
 
@@ -677,14 +685,36 @@ static inline void EKF_get_kalman_gain_GPS(const float *x_hat0,
     float L[EKF_GPS_MEAS_DIM*EKF_GPS_MEAS_DIM];
     merr = cholesky(S_GPS, L, EKF_GPS_MEAS_DIM);
 
-    float K[EKF_NUM_ERR_STATES*EKF_GPS_MEAS_DIM] = {0};
+    if(merr != MATH_ERR_OK)
+        return EKF_ERR_CHOL_FAILED;
 
+    // get kalman gain K
+    get_gain_from_lin_sys(L, HP, EKF_NUM_ERR_STATES, EKF_GPS_MEAS_DIM, K);
 
-    // KS = PH'
-    // KLL' = PH'
-    // 
+    return;
 
+}
 
+static inline void EKF_get_kalman_gain_mag(x_hat0, P0, K)
+{
+    float S_mag[EKF_MAG_MEAS_DIM * EKF_MAG_MEAS_DIM] = {0};
+
+    // do H*P*H + R
+
+    mat_op_err_enum merr;
+    float L[EKF_MAG_MEAS_DIM * EKF_MAG_MEAS_DIM];
+    merr = cholesky(S_mag, L, EKF_MAG_MEAS_DIM);
+
+    if(merr != MATH_ERR_OK)
+        return EKF_ERR_CHOL_FAILED;
+
+    // get HP
+    float HP[EKF_MAG_MEAS_DIM * EKF_NUM_ERR_STATES] = {0};
+    
+    // get kalman gain K
+    get_gain_from_lin_sys(L, HP, EKF_NUM_ERR_STATES, EKF_MAG_MEAS_DIM, K);
+
+    return;
 }
 
 static inline void EKF_get_kalman_gain_baro(const float *x_hat0, 
@@ -712,9 +742,113 @@ static inline void EKF_get_kalman_gain_baro(const float *x_hat0,
     // we exploit the fact that S is scalar (trivial inversion)
     float S_baro_reciprocal = 1.0f / S_baro;
     for(size_t i = 0; i < P_NUM_ROWS; i++)
-        K[i] = (P0[IDX(i, 2, P_NUM_COLS)] * h_baro + P0[IDX(i, 18, P_NUM_COLS)]) * S_baro_reciprocal;
+        K[IDX(i, 0, EKF_MAX_MEAS_DIM)] = (P0[IDX(i, 2, P_NUM_COLS)] * h_baro + P0[IDX(i, 18, P_NUM_COLS)]) * S_baro_reciprocal;
 
     return;
 }
 
-static inline void get_gain_from_lin_sys(const float )
+
+static inline void get_gain_from_lin_sys(const float *L,
+                                         const float *Y,
+                                         const size_t numColsY,
+                                         const size_t dimL,
+                                         float *K)
+{
+    // this function gets the Kalman gain using 2 lin solves
+    // Note: the following notation is used:
+    //       Y = H*P, X = L'*K'
+    // First we solve
+    //       L*X = Y
+    // then we solve
+    // L'*K' = X
+
+
+    // L*X = Y
+    float X[EKF_MAX_MEAS_DIM * EKF_NUM_ERR_STATES];
+
+    for(size_t col = 0; col < numColsY; col++)
+    {
+        for(size_t i = 0; i < dimL; i++)
+        {   float sum = Y[IDX(i, col, numColsY)];
+
+            for(size_t j = 0; j < i; j++)
+            {
+                sum -= L[IDX(i, j, dimL)] * X[IDX(j, col, numColsY)];
+            }
+            
+            float Lii = L[IDX(i, i, dimL)];
+            X[IDX(i, col, numColsY)] = sum / Lii;
+        }
+    }
+
+    // L'K' = X
+    // note, we cycle about K instead of K' to get K directly
+    for(size_t col = 0; col < numColsY; col++)
+    {
+        for(int i = (int)dimL - 1; i >= 0; i--)
+        {
+            float sum = X[IDX(i, col, numColsY)];
+            
+            for(int j = (int)dimL - 1; j > i; j--)
+            {
+                sum -= L[IDX(j, i, dimL)] * K[IDX(col, j, dimL)];
+            }
+            
+            float Lii = L[IDX(i, i, dimL)];
+            K[IDX(col, i, dimL)] = sum / Lii;
+        }
+    }
+
+    return;
+}
+
+
+static inline void update_states(const float *x_hat0,
+                                 const float *r,
+                                 const float *K,
+                                 const size_t measDim,
+                                 float *x_hatNew)
+{
+    mat_op_err_enum merr;
+
+    // deltaX = K*r
+    // we dont use mat_mul because K is padded to max possible size to avoid VLAs
+    // r is also padded to max possible size
+    float deltaX[EKF_NUM_ERR_STATES];
+    for (size_t row = 0; row < EKF_NUM_ERR_STATES; row++)
+    {
+        float acc = 0.0f;
+        for (size_t k = 0; k < measDim; k++)
+        {
+            acc += K[IDX(row, k, EKF_MAX_MEAS_DIM)] * r[k];
+        }
+        deltaX[row] = acc;
+    }
+
+    // update pos and vel
+    for(size_t i = 0; i < 6; i++)
+        x_hatNew[i] = x_hat0[i] + deltaX[i];
+    
+    // update biases
+    for(size_t i = 10; i < EKF_NUM_NOM_STATES; i++)
+        x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
+
+    
+    // update quaternion
+    float qOld[4];
+    for(size_t i = 0; i < 4; i++)
+        qOld[i] = x_hat0[i+6];
+    
+    float qInnov[4];
+    qInnov[0] = 1.0f;
+    for(size_t i = 1; i < 4; i++)
+        qInnov[i] = 0.5f * deltaX[i+5];     // err quat (6:8)
+    
+    float qNew[4];
+    merr = quat_mul(qOld, qInnov, qNew);
+
+    for(size_t i = 0; i < 4; i++)
+        x_hatNew[i+6] = qNew[i];
+    
+    return;
+}
