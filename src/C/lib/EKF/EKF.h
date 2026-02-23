@@ -123,8 +123,11 @@ typedef struct  // for storing like terms in jacobian and state prop functions t
 // FUNCTIONS
 
 // general EKF wrapper to be called in RTOS task
-EKF_status_enum EKF_wrapper(const bool initilize,
-                            float *x_hat,
+EKF_status_enum EKF_wrapper(const bool initialize,
+                            const float *x_hat_init,
+                            const float *P_init,
+                            const float *IMUMeasurements,
+                            float *x_hatNew,
                             float *PNew);
 
 // propagate ekf one step

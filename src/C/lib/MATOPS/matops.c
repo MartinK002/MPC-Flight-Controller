@@ -2,7 +2,7 @@
 
 
 // Matrix add/subtract
-inline mat_op_err_enum mat_addsub(
+mat_op_err_enum mat_addsub(
              const float *A, 
              const float *B, 
              float *C, 
@@ -30,7 +30,7 @@ inline mat_op_err_enum mat_addsub(
 
 
 // Matrix multiplication
-inline mat_op_err_enum mat_mul(
+mat_op_err_enum mat_mul(
              const float *A, 
              const float *B, 
              float *C, 
@@ -71,7 +71,7 @@ inline mat_op_err_enum mat_mul(
 }
 
 // Dot product of vectors
-inline mat_op_err_enum dot_prod(
+mat_op_err_enum dot_prod(
              const float *A, 
              const float *B, 
              float *C,
@@ -102,7 +102,7 @@ inline mat_op_err_enum dot_prod(
 }
 
 // Cross product of vectors
-inline mat_op_err_enum cross_prod(
+mat_op_err_enum cross_prod(
              const float *A, 
              const float *B, 
              float *C)
@@ -119,7 +119,7 @@ inline mat_op_err_enum cross_prod(
 }
 
 // Euclidian norm of vector
-inline mat_op_err_enum norm2(
+mat_op_err_enum norm2(
         const float *A,
         float *result,
         size_t rowsA)
@@ -144,7 +144,7 @@ inline mat_op_err_enum norm2(
 }
 
 // Vector normalization
-inline mat_op_err_enum norm_vec(
+mat_op_err_enum norm_vec(
             const float *A,
             float *result,
             size_t rowsA,
@@ -179,7 +179,7 @@ inline mat_op_err_enum norm_vec(
 }
 
 // Matrix transposition
-inline mat_op_err_enum mat_transpose(const float *A,
+mat_op_err_enum mat_transpose(const float *A,
             float *result,
             size_t rowsA,
             size_t columnsA)
@@ -205,7 +205,7 @@ inline mat_op_err_enum mat_transpose(const float *A,
 
 // Cholesky decomposition
 /*NOTE: A must be symmetric, positive definite*/
-inline mat_op_err_enum cholesky(
+mat_op_err_enum cholesky(
             const float *A,
             float *L,
             size_t dimA)
@@ -250,7 +250,7 @@ inline mat_op_err_enum cholesky(
 }
 
 // quat to euler angles
-inline mat_op_err_enum quat_to_eul(
+mat_op_err_enum quat_to_eul(
     const float *q,   
     float *phi,       
     float *theta,     
@@ -284,7 +284,7 @@ inline mat_op_err_enum quat_to_eul(
     return MATH_ERR_OK;
 }
 
-inline mat_op_err_enum mat_scale(const float *A, 
+mat_op_err_enum mat_scale(const float *A, 
                           const float scale, 
                           float *res, 
                           size_t rows,
@@ -309,7 +309,7 @@ inline mat_op_err_enum mat_scale(const float *A,
     return MATH_ERR_OK;
 }
 
-inline mat_op_err_enum quat_mul(const float *q1,
+mat_op_err_enum quat_mul(const float *q1,
                                 const float *q2,
                                 float *res)
 {

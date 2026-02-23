@@ -53,6 +53,51 @@ const uint8_t rowLenHmag[3] = {
         3, 3, 3
 };
 
+// General wrapper of EKF
+EKF_status_enum EKF_wrapper(const bool initialize,
+                            const float *x_hat_init,
+                            const float *P_init,
+                            const float *IMUMeasurements,
+                            const EKF_measurement *measurements,
+                            const size_t numMeasurements,
+                            float *x_hatNew,
+                            float *PNew)
+{
+    // Initialize covariance and state vector
+    static float P0[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES];
+    static float x_hat0[EKF_NUM_NOM_STATES];
+
+    if(initialize)
+    {
+        memcpy(x_hat0, x_hat_init, sizeof(x_hat0));
+        memcpy(P0, P_init, sizeof(P0));
+    }
+
+
+    // do prior estimation and return error if error present
+    EKF_status_enum EKFStatusPrior, EKFStatusPosterior;
+    EKFStatusPrior = EKF_propagate(x_hat0, P0, IMUMeasurements, x_hatNew, PNew);
+    if(EKFStatusPrior != EKF_OK)
+        return EKFStatusPrior;
+
+    
+    // if measurements are available do posterior update for all measurements sequentially
+    if(numMeasurements > 0)
+    {
+        for(size_t i = 0; i < numMeasurements; i++)
+        {
+            const EKF_measurement *singleMeasurement = &measurements[i];
+            EKFStatusPosterior = EKF_innovate(x_hat0, P0, singleMeasurement, x_hatNew, PNew);
+            if(EKFStatusPosterior != EKF_OK)
+                return EKFStatusPosterior;
+            memcpy(x_hat0, x_hatNew, sizeof(x_hat0));
+            memcpy(P0, PNew, sizeof(P0));
+        }
+    }
+
+    return EKF_OK;
+}
+
 
 // Propagate EKF one step
 EKF_status_enum EKF_propagate(const float *x_hat0, 
@@ -515,8 +560,7 @@ static inline void EKF_precompute_attitude_cache(const float *x_hat0,
 }
 
 EKF_status_enum EKF_innovate(const float *x_hat0, 
-                             const float *P0, 
-                             const float *IMUMeasurements,
+                             const float *P0,
                              const EKF_measurement *singleMeasurement,
                              float *x_hatNew, 
                              float *PNew)
@@ -524,14 +568,14 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
     mat_op_err_enum merr;
 
     // unpack measurements into y
-    float y[EKF_MAX_MEAS_DIM];
+    float y[EKF_MAX_MEAS_DIM] = {0};
     size_t dimY = singleMeasurement->dim;
     for(size_t i = 0; i < dimY; i++)
         y[i] = singleMeasurement->y[i];
 
 
     // get model measurements
-    float y_hat[EKF_MAX_MEAS_DIM];
+    float y_hat[EKF_MAX_MEAS_DIM] = {0};
     EKF_AttitudeCache attitudeTermCache;
     EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
     EKF_get_model_measurements(x_hat0, singleMeasurement, &attitudeTermCache, y_hat);
@@ -546,27 +590,25 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
     {
         case(EKF_MEAS_GPS):
         {
-            EKF_update_GPS(x_hat0, r, P0, x_hatNew, PNew);
-            break;
+            EKF_status_enum EKFStatus = EKF_update_GPS(x_hat0, r, P0, x_hatNew, PNew);
+            return EKFStatus;
         }
 
         case(EKF_MEAS_MAG):
         {
-            EKF_update_mag(x_hat0, r, P0, &attitudeTermCache, x_hatNew, PNew);
-            break;
+            EKF_status_enum EKFStatus = EKF_update_mag(x_hat0, r, P0, &attitudeTermCache, x_hatNew, PNew);
+            return EKFStatus;
         }
 
         case(EKF_MEAS_BARO):
         {
             EKF_update_baro(x_hat0, r, P0, x_hatNew, PNew);
-            break;
+            return EKF_OK;
         }
 
         default:
             return EKF_ERR_DEFAULT_IN_INNOVATION;
     }
-
-    return EKF_OK;
 
 }
 
@@ -639,7 +681,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
     return;
 }
 
-static inline void EKF_update_GPS(const float *x_hat0,
+static inline EKF_status_enum EKF_update_GPS(const float *x_hat0,
                                   const float *r,
                                   const float *P0,
                                   float *x_hatNew,
@@ -687,11 +729,47 @@ static inline void EKF_update_GPS(const float *x_hat0,
     float K[EKF_NUM_ERR_STATES * EKF_GPS_MEAS_DIM] = {0};
     get_gain_from_lin_sys(L, HP, EKF_NUM_ERR_STATES, EKF_GPS_MEAS_DIM, K);
 
-    return;
+    // update states
+    update_states(x_hat0, r, K, EKF_GPS_MEAS_DIM, x_hatNew);
+
+    // Joseph form update
+    for (size_t r = 0; r < EKF_NUM_ERR_STATES; r++)
+    {
+        for (size_t c = r; c < EKF_NUM_ERR_STATES; c++)
+        {
+            float a_rc = 0.0f;   // (KHP)[r,c]
+            float a_cr = 0.0f;   // (KHP)[c,r]
+            float ksk  = 0.0f;
+
+            for (size_t m1 = 0; m1 < EKF_GPS_MEAS_DIM; m1++)
+            {
+                float Krm = K[IDX(r, m1, EKF_GPS_MEAS_DIM)];
+                float Kcm = K[IDX(c, m1, EKF_GPS_MEAS_DIM)];
+
+                a_rc += Krm * HP[IDX(m1, c, EKF_NUM_ERR_STATES)];
+                a_cr += Kcm * HP[IDX(m1, r, EKF_NUM_ERR_STATES)];
+
+                for (size_t m2 = 0; m2 < EKF_GPS_MEAS_DIM; m2++)
+                {
+                    ksk += Krm * S_GPS[IDX(m1, m2, EKF_GPS_MEAS_DIM)] * K[IDX(c, m2, EKF_GPS_MEAS_DIM)];
+                }
+            }
+
+            float val = P0[IDX(r, c, EKF_NUM_ERR_STATES)] - a_rc - a_cr + ksk;
+
+            PNew[IDX(r, c, EKF_NUM_ERR_STATES)] = val;
+
+            if (r != c)
+                PNew[IDX(c, r, EKF_NUM_ERR_STATES)] = val;
+        }
+    }
+
+    return EKF_OK;
 
 }
 
-static inline void EKF_update_mag(const float *x_hat0,
+
+static inline EKF_status_enum EKF_update_mag(const float *x_hat0,
                                   const float *r,
                                   const float *P0, 
                                   const EKF_AttitudeCache *attitudeTermCache,
@@ -775,9 +853,38 @@ static inline void EKF_update_mag(const float *x_hat0,
     update_states(x_hat0, r, K, EKF_MAG_MEAS_DIM, x_hatNew);
 
     // Joseph form update
-    
+    for (size_t r = 0; r < EKF_NUM_ERR_STATES; r++)
+    {
+        for (size_t c = r; c < EKF_NUM_ERR_STATES; c++)
+        {
+            float a_rc = 0.0f;   // (KHP)[r,c]
+            float a_cr = 0.0f;   // (KHP)[c,r]
+            float ksk  = 0.0f;
 
-    return;
+            for (size_t m1 = 0; m1 < EKF_MAG_MEAS_DIM; m1++)
+            {
+                float Krm = K[IDX(r, m1, EKF_MAG_MEAS_DIM)];
+                float Kcm = K[IDX(c, m1, EKF_MAG_MEAS_DIM)];
+
+                a_rc += Krm * HP[IDX(m1, c, EKF_NUM_ERR_STATES)];
+                a_cr += Kcm * HP[IDX(m1, r, EKF_NUM_ERR_STATES)];
+
+                for (size_t m2 = 0; m2 < EKF_MAG_MEAS_DIM; m2++)
+                {
+                    ksk += Krm * S_mag[IDX(m1, m2, EKF_MAG_MEAS_DIM)] * K[IDX(c, m2, EKF_MAG_MEAS_DIM)];
+                }
+            }
+
+            float val = P0[IDX(r, c, EKF_NUM_ERR_STATES)] - a_rc - a_cr + ksk;
+
+            PNew[IDX(r, c, EKF_NUM_ERR_STATES)] = val;
+
+            if (r != c)
+                PNew[IDX(c, r, EKF_NUM_ERR_STATES)] = val;
+        }
+    }
+
+    return EKF_OK;
 }
 
 static inline void EKF_update_baro(const float *x_hat0,
@@ -824,14 +931,16 @@ static inline void EKF_update_baro(const float *x_hat0,
     {
         for (size_t c = r; c < EKF_NUM_ERR_STATES; c++)
         {
-            float khp = K[r] * HP[c];
-            float ksk = K[r] * S_baro * K[c];
+            float a_rc = K[r] * HP[c];   // (KHP)[r,c]
+            float a_cr = K[c] * HP[r];   // (KHP)[c,r]
+            float ksk  = K[r] * S_baro * K[c];
 
-            // Joseph form: Pnew = P0 - K*HP - (K*HP)' + K*S*K'
-            PNew[IDX(r, c, EKF_NUM_ERR_STATES)] = P0[IDX(r, c, EKF_NUM_ERR_STATES)] - khp - khp + ksk;
+            float val = P0[IDX(r, c, EKF_NUM_ERR_STATES)] - a_rc - a_cr + ksk;
+
+            PNew[IDX(r, c, EKF_NUM_ERR_STATES)] = val;
 
             if (r != c)
-                PNew[IDX(c, r, EKF_NUM_ERR_STATES)] = PNew[IDX(r, c, EKF_NUM_ERR_STATES)];
+                PNew[IDX(c, r, EKF_NUM_ERR_STATES)] = val;
         }
     }
 

@@ -49,7 +49,7 @@ typedef enum
 // ***FUNCTION DECLARATIONS***
 
 // Matrix addition
-inline mat_op_err_enum mat_addsub(const float *A, 
+mat_op_err_enum mat_addsub(const float *A, 
              const float *B, 
              float *C, 
              size_t numRows, 
@@ -57,7 +57,7 @@ inline mat_op_err_enum mat_addsub(const float *A,
              int sign);
 
 // Matrix multiplication
-inline mat_op_err_enum mat_mul(
+mat_op_err_enum mat_mul(
              const float *A, 
              const float *B, 
              float *C, 
@@ -67,7 +67,7 @@ inline mat_op_err_enum mat_mul(
              size_t columnsB);
 
 // Dot product
-inline mat_op_err_enum dot_prod(
+mat_op_err_enum dot_prod(
              const float *A, 
              const float *B, 
              float *C,
@@ -75,44 +75,44 @@ inline mat_op_err_enum dot_prod(
              size_t rowsB);
 
 // Cross product
-inline mat_op_err_enum cross_prod(
+mat_op_err_enum cross_prod(
              const float *A, 
              const float *B, 
              float *C);
 
-inline mat_op_err_enum norm2(
+mat_op_err_enum norm2(
         const float *A,
         float *result,
         size_t rowsA);
 
-inline mat_op_err_enum norm_vec(
+mat_op_err_enum norm_vec(
             const float *A,
             float *result,
             size_t rowsA,
             size_t rowsRes);
 
-inline mat_op_err_enum mat_transpose(const float *A,
+mat_op_err_enum mat_transpose(const float *A,
             float *result,
             size_t rowsA,
             size_t rowsRes);
 
-inline mat_op_err_enum cholesky(
+mat_op_err_enum cholesky(
             const float *A,
             float *L,
             size_t dimA);
 
-inline mat_op_err_enum quat_to_eul(const float *quat, 
+mat_op_err_enum quat_to_eul(const float *quat, 
                             float *phi, 
                             float *theta, 
                             float *psi);
 
-inline mat_op_err_enum mat_scale(const float *A, 
+mat_op_err_enum mat_scale(const float *A, 
                           const float scale, 
                           float *res, 
                           size_t rows,
                           size_t columns);
 
-inline mat_op_err_enum quat_mul(const float *q1,
+mat_op_err_enum quat_mul(const float *q1,
                                 const float *q2,
                                 float *q);
 // ***FUNCTION DECLARATIONS END***
