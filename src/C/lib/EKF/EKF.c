@@ -274,6 +274,7 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     return EKF_OK;
 }
 
+
 static inline void EKF_get_sys_jacobian(const float *x_hat0,
                                         const float *IMUMeasurements,
                                         const EKF_AttitudeCache *cache,
@@ -531,45 +532,39 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
 
     // get model measurements
     float y_hat[EKF_MAX_MEAS_DIM];
-    EKF_get_model_measurements(x_hat0, singleMeasurement, y_hat);
+    EKF_AttitudeCache attitudeTermCache;
+    EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
+    EKF_get_model_measurements(x_hat0, singleMeasurement, &attitudeTermCache, y_hat);
 
 
     // get residual
     float r[EKF_MAX_MEAS_DIM];
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
-
     
-    // get kalman gain
-    float K[EKF_MAX_MEAS_DIM*EKF_NUM_ERR_STATES];
     switch(singleMeasurement->measurementType)
     {
         case(EKF_MEAS_GPS):
         {
-            EKF_get_kalman_gain_GPS(x_hat0, P0, K);
-            update_states(x_hat0, r, K, EKF_GPS_MEAS_DIM, x_hatNew);
+            EKF_update_GPS(x_hat0, r, P0, x_hatNew, PNew);
             break;
         }
 
         case(EKF_MEAS_MAG):
         {
-            EKF_get_kalman_gain_mag(x_hat0, P0, K);
-            update_states(x_hat0, r, K, EKF_MAG_MEAS_DIM, x_hatNew);
+            EKF_update_mag(x_hat0, r, P0, &attitudeTermCache, x_hatNew, PNew);
             break;
         }
 
         case(EKF_MEAS_BARO):
         {
-            EKF_get_kalman_gain_baro(x_hat0, P0, K);
-            update_states(x_hat0, r, K, EKF_BARO_MEAS_DIM, x_hatNew);
+            EKF_update_baro(x_hat0, r, P0, x_hatNew, PNew);
             break;
         }
 
         default:
             return EKF_ERR_DEFAULT_IN_INNOVATION;
     }
-
-    // Joseph form update
 
     return EKF_OK;
 
@@ -578,6 +573,7 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
 
 static inline void EKF_get_model_measurements(const float *x_hat0,
                                               const EKF_measurement *singleMeasurement,
+                                              const EKF_AttitudeCache *attitudeTermCache,
                                               float *y_hat)
 {
     switch (singleMeasurement->measurementType)
@@ -597,21 +593,18 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
         {
             float magVectNED[3] = {MAG_X, MAG_Y, MAG_Z};
 
-            EKF_AttitudeCache attitudeTermCache;
-            EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
-
             // DCM parameters for quaternion in x_hat0 which is from body to NED
-            float r11 = attitudeTermCache.r11;
-            float r12 = attitudeTermCache.r12;
-            float r13 = attitudeTermCache.r13;
+            float r11 = attitudeTermCache->r11;
+            float r12 = attitudeTermCache->r12;
+            float r13 = attitudeTermCache->r13;
 
-            float r21 = attitudeTermCache.r21;
-            float r22 = attitudeTermCache.r22;
-            float r23 = attitudeTermCache.r23;
+            float r21 = attitudeTermCache->r21;
+            float r22 = attitudeTermCache->r22;
+            float r23 = attitudeTermCache->r23;
 
-            float r31 = attitudeTermCache.r31;
-            float r32 = attitudeTermCache.r32;
-            float r33 = attitudeTermCache.r33;
+            float r31 = attitudeTermCache->r31;
+            float r32 = attitudeTermCache->r32;
+            float r33 = attitudeTermCache->r33;
 
             // quat is body to NED frame, we transpose immediately to get inverse rotation
             float R_NED2body[9] = {
@@ -646,9 +639,11 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
     return;
 }
 
-static inline void EKF_get_kalman_gain_GPS(const float *x_hat0,
-                                           const float *P0,
-                                           float *K)
+static inline void EKF_update_GPS(const float *x_hat0,
+                                  const float *r,
+                                  const float *P0,
+                                  float *x_hatNew,
+                                  float *PNew)
 {
     // NOTE: H_gps has the structure:
     //       H_gps = [eye(6), zeros(1:6, 7:end)];
@@ -689,17 +684,61 @@ static inline void EKF_get_kalman_gain_GPS(const float *x_hat0,
         return EKF_ERR_CHOL_FAILED;
 
     // get kalman gain K
+    float K[EKF_NUM_ERR_STATES * EKF_GPS_MEAS_DIM] = {0};
     get_gain_from_lin_sys(L, HP, EKF_NUM_ERR_STATES, EKF_GPS_MEAS_DIM, K);
 
     return;
 
 }
 
-static inline void EKF_get_kalman_gain_mag(x_hat0, P0, K)
+static inline void EKF_update_mag(const float *x_hat0,
+                                  const float *r,
+                                  const float *P0, 
+                                  const EKF_AttitudeCache *attitudeTermCache,
+                                  float *x_hatNew,
+                                  float *PNew)
 {
+    float K[EKF_NUM_ERR_STATES * EKF_MAG_MEAS_DIM];
     float S_mag[EKF_MAG_MEAS_DIM * EKF_MAG_MEAS_DIM] = {0};
 
+    float Hmag[EKF_HMAG_NON_ZERO_ELEMENTS];
+    EKF_get_mag_jacobian(x_hat0, attitudeTermCache, Hmag);
+
+
     // do H*P*H + R
+    for (size_t i = 0; i < EKF_MAG_MEAS_DIM; i++)
+    {
+        for (size_t j = i; j < EKF_MAG_MEAS_DIM; j++)
+        {
+            float sum = 0.0f;
+
+            int aStart = rowPtrHmag[i];
+            int aEnd = rowPtrHmag[i] + rowLenHmag[i];
+            for (int a = aStart; a < aEnd; a++)
+            {
+                int k = Hmag_col[a];
+                float Hik = Hmag[a];
+
+                int bStart = rowPtrHmag[j];
+                int bEnd = rowPtrHmag[j] + rowLenHmag[j];
+                for (int b = bStart; b < bEnd; b++)
+                {
+                    int l = Hmag_col[b];
+                    float Hjl = Hmag[b];
+
+                    sum += Hik * P0[IDX(k,l,P_NUM_COLS)] * Hjl;
+                }
+            }
+
+            if(i==j)
+                sum += R_mag[i];
+
+            S_mag[IDX(i,j,EKF_MAG_MEAS_DIM)] += sum;
+            if(i!=j)
+                S_mag[IDX(j,i,EKF_MAG_MEAS_DIM)] += sum;  // symmetry
+
+        }
+    }
 
     mat_op_err_enum merr;
     float L[EKF_MAG_MEAS_DIM * EKF_MAG_MEAS_DIM];
@@ -710,18 +749,44 @@ static inline void EKF_get_kalman_gain_mag(x_hat0, P0, K)
 
     // get HP
     float HP[EKF_MAG_MEAS_DIM * EKF_NUM_ERR_STATES] = {0};
+    for (size_t i = 0; i < EKF_MAG_MEAS_DIM; i++)
+    {
+        
+        int aStart = rowPtrHmag[i];
+        int aEnd = rowPtrHmag[i] + rowLenHmag[i];
+        for (int a = aStart; a < aEnd; a++)
+        {
+            int k = Hmag_col[a];
+            float Hik = Hmag[a];
+
+            for (size_t j = 0; j < EKF_NUM_ERR_STATES; j++)
+            {
+                HP[IDX(i,j,EKF_NUM_ERR_STATES)] += Hik * P0[IDX(k, j, P_NUM_COLS)];
+            }
+        }
+    }
+
     
     // get kalman gain K
+    float K[EKF_NUM_ERR_STATES * EKF_MAG_MEAS_DIM] = {0};
     get_gain_from_lin_sys(L, HP, EKF_NUM_ERR_STATES, EKF_MAG_MEAS_DIM, K);
+
+    // update states
+    update_states(x_hat0, r, K, EKF_MAG_MEAS_DIM, x_hatNew);
+
+    // Joseph form update
+    
 
     return;
 }
 
-static inline void EKF_get_kalman_gain_baro(const float *x_hat0, 
-                                            const float *P0, 
-                                            float *K)
+static inline void EKF_update_baro(const float *x_hat0,
+                                   const float *r,
+                                   const float *P0, 
+                                   float *x_hatNew,
+                                   float *PNew)
 {
-    // This function handles getting the kalman gain K for the barometer update
+    // This function performs the full barometer specific update
     // Due to specific structure of H_baro it is not stored outside the function like Hmag and the system jacobian
     // Instead, sparsity of H_baro and the dimension of y_bar are exploited to derive analytical formulas
 
@@ -738,11 +803,39 @@ static inline void EKF_get_kalman_gain_baro(const float *x_hat0,
     float S_baro = h_baro*h_baro*P33 + 2.0f * h_baro * P319 + P1919 + R_baro;
 
     // get kalman gain K
-    // we can get K directly (PH' in parenteses)
+    // we can get K directly
     // we exploit the fact that S is scalar (trivial inversion)
+    float K[EKF_NUM_ERR_STATES * EKF_BARO_MEAS_DIM];
+    float HP[EKF_BARO_MEAS_DIM * EKF_NUM_ERR_STATES];
     float S_baro_reciprocal = 1.0f / S_baro;
     for(size_t i = 0; i < P_NUM_ROWS; i++)
-        K[IDX(i, 0, EKF_MAX_MEAS_DIM)] = (P0[IDX(i, 2, P_NUM_COLS)] * h_baro + P0[IDX(i, 18, P_NUM_COLS)]) * S_baro_reciprocal;
+    {
+        HP[i] = (P0[IDX(i, 2, P_NUM_COLS)] * h_baro + P0[IDX(i, 18, P_NUM_COLS)]);
+        K[i] = HP[i] * S_baro_reciprocal;
+    }
+
+    
+    // update states
+    update_states(x_hat0, r, K, EKF_BARO_MEAS_DIM, x_hatNew);
+
+    // Joseph form update
+    // we use expanded Joseph form update PNew = P0 - KHP - (KHP)' + KSK'
+    for (size_t r = 0; r < EKF_NUM_ERR_STATES; r++)
+    {
+        for (size_t c = r; c < EKF_NUM_ERR_STATES; c++)
+        {
+            float khp = K[r] * HP[c];
+            float ksk = K[r] * S_baro * K[c];
+
+            // Joseph form: Pnew = P0 - K*HP - (K*HP)' + K*S*K'
+            PNew[IDX(r, c, EKF_NUM_ERR_STATES)] = P0[IDX(r, c, EKF_NUM_ERR_STATES)] - khp - khp + ksk;
+
+            if (r != c)
+                PNew[IDX(c, r, EKF_NUM_ERR_STATES)] = PNew[IDX(r, c, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    
 
     return;
 }
@@ -812,8 +905,7 @@ static inline void update_states(const float *x_hat0,
     mat_op_err_enum merr;
 
     // deltaX = K*r
-    // we dont use mat_mul because K is padded to max possible size to avoid VLAs
-    // r is also padded to max possible size
+    // we dont use mat_mul because r is padded to max dimension
     float deltaX[EKF_NUM_ERR_STATES];
     for (size_t row = 0; row < EKF_NUM_ERR_STATES; row++)
     {
@@ -829,10 +921,6 @@ static inline void update_states(const float *x_hat0,
     for(size_t i = 0; i < 6; i++)
         x_hatNew[i] = x_hat0[i] + deltaX[i];
     
-    // update biases
-    for(size_t i = 10; i < EKF_NUM_NOM_STATES; i++)
-        x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
-
     
     // update quaternion
     float qOld[4];
@@ -850,5 +938,49 @@ static inline void update_states(const float *x_hat0,
     for(size_t i = 0; i < 4; i++)
         x_hatNew[i+6] = qNew[i];
     
+    
+    // update biases
+    for(size_t i = 10; i < EKF_NUM_NOM_STATES; i++)
+        x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
+    
+    return;
+}
+
+
+static inline void EKF_get_mag_jacobian(const float *x_hat0, 
+                                        const EKF_AttitudeCache *attitudeTermCache, 
+                                        float *Hmag)
+{
+    float magx = MAG_X;
+    float magy = MAG_Y;
+    float magz = MAG_Z;
+
+    float r11 = attitudeTermCache->r11;
+    float r12 = attitudeTermCache->r12;
+    float r13 = attitudeTermCache->r13;
+    float r21 = attitudeTermCache->r21;
+    float r22 = attitudeTermCache->r22;
+    float r23 = attitudeTermCache->r23;
+    float r31 = attitudeTermCache->r31;
+    float r32 = attitudeTermCache->r32;
+    float r33 = attitudeTermCache->r33;
+
+    float magrotx = magx*r11 + magy*r21 + magz*r31;
+    float magroty = magx*r12 + magy*r22 + magz*r32;
+    float magrotz = magx*r13 + magy*r23 + magz*r33;
+
+    float HmagBuff[EKF_HMAG_NON_ZERO_ELEMENTS] = {
+                                                    -magrotz,
+                                                     magroty,
+                                                     1,
+                                                     magrotz,
+                                                    -magrotx,
+                                                     1,
+                                                    -magroty,
+                                                     magrotx,
+                                                     1
+                                                 };
+    memcpy(Hmag, HmagBuff, sizeof(HmagBuff));
+
     return;
 }
