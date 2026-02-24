@@ -309,7 +309,7 @@ mat_op_err_enum mat_scale(const float *A,
     return MATH_ERR_OK;
 }
 
-mat_op_err_enum quat_mul(const float *q1,
+inline mat_op_err_enum quat_mul(const float *q1,
                                 const float *q2,
                                 float *res)
 {

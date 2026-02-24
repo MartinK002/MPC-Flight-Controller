@@ -18,7 +18,44 @@
 //      delta x = [pos(3x1) vel(3x1) errQuat(3x1) biasA(3x1) biasG(3x1) biasM(3x1) biasBaro(1x1)] -> 19x1
 //  index           (0:2)     (3:5)     (6:8)       (9:11)    (12:14)     (15:17)      (18)
 //
-//
+
+// index definitions of states in state vector
+// position (0:2)
+#define EKF_POS_X 0
+#define EKF_POS_Y 1
+#define EKF_POS_Z 2
+// velocity (3:5)
+#define EKF_VEL_X 3
+#define EKF_VEL_Y 4
+#define EKF_VEL_Z 5
+// quaternion (6:9)
+#define EKF_Q_0 6
+#define EKF_Q_1 7
+#define EKF_Q_2 8
+#define EKF_Q_3 9
+// accelerometer bias (10:12)
+#define EKF_BA_X 10
+#define EKF_BA_Y 11
+#define EKF_BA_Z 12
+// gyro bias (13:15)
+#define EKF_BG_X 13
+#define EKF_BG_Y 14
+#define EKF_BG_Z 15
+// mag bias (16:18)
+#define EKF_BM_X 16
+#define EKF_BM_Y 17
+#define EKF_BM_Z 18
+// barometer bias (19)
+#define EKF_BB 19
+
+// index of imu measurements
+#define ACCEL_X 0
+#define ACCEL_Y 1
+#define ACCEL_Z 2
+#define GYRO_X 3
+#define GYRO_Y 4
+#define GYRO_Z 5
+
 #define EKF_NUM_ERR_STATES 19U
 #define EKF_NUM_NOM_STATES 20U
 #define EKF_NUM_NAV_STATES 9U
@@ -53,9 +90,9 @@
 #define SIN_D 0.0857f
 #define COS_D 0.9963f
 
-#define MAG_X (COS_I*COS_D)
-#define MAG_Y (COS_I*SIN_D)
-#define MAG_Z SIN_I
+#define MAG_X -(COS_I*COS_D)
+#define MAG_Y -(COS_I*SIN_D)
+#define MAG_Z -SIN_I
 
 // barometer params
 #define ACCEL_DUE_GRAV 9.81f

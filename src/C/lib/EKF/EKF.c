@@ -2,6 +2,8 @@
 
 
 /* Covariance matrices */
+// to be generated as a separate h and c file
+// #include "covariance.h"
 const float Q[Q_NUM_NON_ZERO_ELEMENTS];
 const float R_baro;
 const float R_mag[EKF_MAG_MEAS_DIM];
@@ -342,9 +344,9 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
     const float dt = EKF_DISC_PERIOD;
 
     // bias corrected accelerometer measurements on x y and z axes
-    float fc1 = (IMUMeasurements[0] - x_hat0[10]);
-    float fc2 = (IMUMeasurements[1] - x_hat0[11]);
-    float fc3 = (IMUMeasurements[2] - x_hat0[12]);
+    float fc1 = (IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X]);
+    float fc2 = (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y]);
+    float fc3 = (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z]);
 
     float r11dt = cache->r11*dt;
     float r12dt = cache->r12*dt;
@@ -357,9 +359,9 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
     float r33dt = cache->r33*dt;
 
     // bias corrected gyroscope readings (pre-scaling by deltaT to save compute)
-    float dtomegac1 = (IMUMeasurements[3] - x_hat0[13])*dt;
-    float dtomegac2 = (IMUMeasurements[4] - x_hat0[14])*dt;
-    float dtomegac3 = (IMUMeasurements[5] - x_hat0[15])*dt;
+    float dtomegac1 = (IMUMeasurements[GYRO_X] - x_hat0[EKF_BG_X])*dt;
+    float dtomegac2 = (IMUMeasurements[GYRO_Y] - x_hat0[EKF_BG_Y])*dt;
+    float dtomegac3 = (IMUMeasurements[GYRO_Z] - x_hat0[EKF_BG_Z])*dt;
 
     float fc2r13dt = fc2*r13dt;
     float fc3r12dt = fc3*r12dt;
@@ -436,9 +438,9 @@ static inline void EKF_get_sys_jacobian(const float *x_hat0,
 }
 
 static inline void EKF_prior_update_xhat(const float *x_hat0,
-                                     const float *IMUMeasurements,
-                                     const EKF_AttitudeCache *cache,
-                                     float *x_hat)
+                                         const float *IMUMeasurements,
+                                         const EKF_AttitudeCache *cache,
+                                         float *x_hat)
 {
     // This function performs the prior update of the nominal states
     // Only navigational states (position, velocity, quaternion or 0...9) are updated
@@ -450,14 +452,14 @@ static inline void EKF_prior_update_xhat(const float *x_hat0,
 
     /* Position update */
     // \dot{p} = v
-    for(size_t i = 0; i < 3; i++)
-        x_hat[i] = x_hat0[i] + x_hat0[i+3]*dt;
+    for(size_t i = EKF_POS_X; i < EKF_POS_Z + 1; i++)
+        x_hat[i] = x_hat0[i] + x_hat0[i + EKF_VEL_X]*dt;
 
     /* Velocity update */
     // \dot{v} = R_body^NED(q) * (f_meas - b_a) + g
-    float fc[3] = {(IMUMeasurements[0] - x_hat0[10]),
-                   (IMUMeasurements[1] - x_hat0[11]),
-                   (IMUMeasurements[2] - x_hat0[12])};
+    float fc[3] = {(IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X]),
+                   (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y]),
+                   (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z])};
 
     float r11 = cache->r11;
     float r12 = cache->r12;
@@ -480,19 +482,19 @@ static inline void EKF_prior_update_xhat(const float *x_hat0,
     for(size_t i = 0; i < 3; i++)
     {
         vdot[i] = rot_fc[i] + g[i];
-        x_hat[i+3] = x_hat0[i+3] + vdot[i]*dt;
+        x_hat[i+EKF_VEL_X] = x_hat0[i+EKF_VEL_X] + vdot[i]*dt;
     }
 
     /* Quaternion update */
-    float q0 = x_hat0[6];
-    float q1 = x_hat0[7];
-    float q2 = x_hat0[8];
-    float q3 = x_hat0[9];
+    float q0 = x_hat0[EKF_Q_0];
+    float q1 = x_hat0[EKF_Q_1];
+    float q2 = x_hat0[EKF_Q_2];
+    float q3 = x_hat0[EKF_Q_3];
     float q[4] = {q0, q1, q2, q3};
 
-    float halfOmegac1 = 0.5f*(IMUMeasurements[3] - x_hat0[13]);
-    float halfOmegac2 = 0.5f*(IMUMeasurements[4] - x_hat0[14]);
-    float halfOmegac3 = 0.5f*(IMUMeasurements[5] - x_hat0[15]);
+    float halfOmegac1 = 0.5f*(IMUMeasurements[GYRO_X] - x_hat0[EKF_BG_X]);
+    float halfOmegac2 = 0.5f*(IMUMeasurements[GYRO_Y] - x_hat0[EKF_BG_Y]);
+    float halfOmegac3 = 0.5f*(IMUMeasurements[GYRO_Z] - x_hat0[EKF_BG_Z]);
 
     float halfOmega[16] = { 0.0f, -halfOmegac1, -halfOmegac2, -halfOmegac3,
                             halfOmegac1, 0.0f, halfOmegac3, -halfOmegac2,
@@ -508,11 +510,11 @@ static inline void EKF_prior_update_xhat(const float *x_hat0,
     float qNormalized[4];
     merr = norm_vec(qNew, qNormalized, 4, 4);
     for(size_t i = 0; i < 4; i++)
-        x_hat[i+6] = qNormalized[i];
+        x_hat[i+EKF_Q_0] = qNormalized[i];
 
     /* Bias update */
     // bias derivatives are 0, holding previous values
-    for(size_t i = 10; i < 20; i++)
+    for(size_t i = EKF_BA_X; i < EKF_BB + 1; i++)
         x_hat[i] = x_hat0[i];
 
     
@@ -529,10 +531,10 @@ static inline void EKF_precompute_attitude_cache(const float *x_hat0,
     float q0q1, q0q2, q0q3;
     float q1q2, q1q3, q2q3;
 
-    q0 = x_hat0[6];
-    q1 = x_hat0[7];
-    q2 = x_hat0[8];
-    q3 = x_hat0[9];
+    q0 = x_hat0[EKF_Q_0];
+    q1 = x_hat0[EKF_Q_1];
+    q2 = x_hat0[EKF_Q_2];
+    q3 = x_hat0[EKF_Q_3];
 
     q1q1 = 2.0f*q1*q1;
     q2q2 = 2.0f*q2*q2;
@@ -557,6 +559,8 @@ static inline void EKF_precompute_attitude_cache(const float *x_hat0,
     c->r31 = q1q3 - q0q2;
     c->r32 = q2q3 + q0q1;
     c->r33 = 1.0f - (q1q1 + q2q2);
+
+    return;
 }
 
 EKF_status_enum EKF_innovate(const float *x_hat0, 
@@ -602,8 +606,8 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
 
         case(EKF_MEAS_BARO):
         {
-            EKF_update_baro(x_hat0, r, P0, x_hatNew, PNew);
-            return EKF_OK;
+            EKF_status_enum EKFStatus = EKF_update_baro(x_hat0, r, P0, x_hatNew, PNew);
+            return EKFStatus;
         }
 
         default:
@@ -625,7 +629,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
         case EKF_MEAS_GPS:
         {
             for(size_t i = 0; i < singleMeasurement->dim; i++)
-                y_hat[i] = x_hat0[i];
+                y_hat[i] = x_hat0[i + EKF_POS_X];
             
                 break;
         }
@@ -658,7 +662,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
             mat_op_err_enum merr;
             merr = mat_mul(R_NED2body, magVectNED, magVectBody, 3, 3, 3, 1);
 
-            float magBias[3] = {x_hat0[16], x_hat0[17], x_hat0[18]};
+            float magBias[3] = {x_hat0[EKF_BM_X], x_hat0[EKF_BM_Y], x_hat0[EKF_BM_Z]};
             for(size_t i = 0; i < EKF_MAG_MEAS_DIM; i++)
             {
                 y_hat[i] = magVectBody[i] + magBias[i];
@@ -669,7 +673,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
 
         case EKF_MEAS_BARO:
         {
-            float h = -x_hat0[2];
+            float h = -x_hat0[EKF_POS_Z];
             y_hat[0] = PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (h + ALT_ASL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
             break;
         }
@@ -682,10 +686,10 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
 }
 
 static inline EKF_status_enum EKF_update_GPS(const float *x_hat0,
-                                  const float *r,
-                                  const float *P0,
-                                  float *x_hatNew,
-                                  float *PNew)
+                                             const float *r,
+                                             const float *P0,
+                                             float *x_hatNew,
+                                             float *PNew)
 {
     // NOTE: H_gps has the structure:
     //       H_gps = [eye(6), zeros(1:6, 7:end)];
@@ -887,18 +891,18 @@ static inline EKF_status_enum EKF_update_mag(const float *x_hat0,
     return EKF_OK;
 }
 
-static inline void EKF_update_baro(const float *x_hat0,
-                                   const float *r,
-                                   const float *P0, 
-                                   float *x_hatNew,
-                                   float *PNew)
+static inline EKF_status_enum EKF_update_baro(const float *x_hat0,
+                                              const float *r,
+                                              const float *P0, 
+                                              float *x_hatNew,
+                                              float *PNew)
 {
     // This function performs the full barometer specific update
     // Due to specific structure of H_baro it is not stored outside the function like Hmag and the system jacobian
     // Instead, sparsity of H_baro and the dimension of y_bar are exploited to derive analytical formulas
 
     // get innovation covariance S_baro
-    float h = -x_hat0[2]; // relative height above ground
+    float h = -x_hat0[EKF_POS_Z]; // relative height above ground
     float c1 = TEMP_LAPSE/T0;
     float c2 = ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE);
 
@@ -908,6 +912,8 @@ static inline void EKF_update_baro(const float *x_hat0,
 
     float h_baro = PRESS_ASL * c1 * c2 * powf((1.0f - c1*(h+ALT_ASL)), (c2 - 1.0f));
     float S_baro = h_baro*h_baro*P33 + 2.0f * h_baro * P319 + P1919 + R_baro;
+    if(S_baro <= 0.0f)
+        return EKF_ERR_CHOL_FAILED;
 
     // get kalman gain K
     // we can get K directly
@@ -946,7 +952,7 @@ static inline void EKF_update_baro(const float *x_hat0,
 
     
 
-    return;
+    return EKF_OK;
 }
 
 
@@ -1027,14 +1033,14 @@ static inline void update_states(const float *x_hat0,
     }
 
     // update pos and vel
-    for(size_t i = 0; i < 6; i++)
+    for(size_t i = EKF_POS_X; i < EKF_VEL_Z + 1; i++)
         x_hatNew[i] = x_hat0[i] + deltaX[i];
     
     
     // update quaternion
     float qOld[4];
     for(size_t i = 0; i < 4; i++)
-        qOld[i] = x_hat0[i+6];
+        qOld[i] = x_hat0[i + EKF_Q_0];
     
     float qInnov[4];
     qInnov[0] = 1.0f;
@@ -1045,11 +1051,11 @@ static inline void update_states(const float *x_hat0,
     merr = quat_mul(qOld, qInnov, qNew);
 
     for(size_t i = 0; i < 4; i++)
-        x_hatNew[i+6] = qNew[i];
+        x_hatNew[i + EKF_Q_0] = qNew[i];
     
     
     // update biases
-    for(size_t i = 10; i < EKF_NUM_NOM_STATES; i++)
+    for(size_t i = EKF_BA_X; i < EKF_NUM_NOM_STATES; i++)
         x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
     
     return;
