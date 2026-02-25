@@ -3,6 +3,8 @@
 
 // includes of dependencies
 #include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
 #include "matops.h"
 
 // definition of runtime frequency
@@ -104,17 +106,6 @@
 
 #define Q_NUM_NON_ZERO_ELEMENTS 10U
 
-const uint8_t QrowIdx[Q_NUM_NON_ZERO_ELEMENTS];
-const uint8_t QcolIdx[Q_NUM_NON_ZERO_ELEMENTS];
-
-
-const uint8_t Fn_col[EKF_FN_NON_ZERO_ELEMENTS];
-const uint8_t rowPtrFn[9];
-const uint8_t rowLenFn[9];
-
-const uint8_t Fb_col[EKF_FB_NON_ZERO_ELEMENTS];
-const uint8_t rowPtrFb[9];
-const uint8_t rowLenFb[9];
 
 // enum definitions
 typedef enum
@@ -164,6 +155,8 @@ EKF_status_enum EKF_wrapper(const bool initialize,
                             const float *x_hat_init,
                             const float *P_init,
                             const float *IMUMeasurements,
+                            const EKF_measurement *measurements,
+                            const size_t numMeasurements,
                             float *x_hatNew,
                             float *PNew);
 
@@ -176,24 +169,10 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
 
 // correct states based on measurements
 EKF_status_enum EKF_innovate(const float *x_hat0, 
-                             const float *P0, 
-                             const float *IMUMeasurements,
-                             const EKF_measurement *measurements,
+                             const float *P0,
+                             const EKF_measurement *singleMeasurement,
                              float *x_hatNew, 
                              float *PNew);
-
-// get discrete dynamic model jacobian                             
-inline void EKF_get_sys_jacobian(const float *x_hat0,
-                                 const float *IMUMeasurements,
-                                 const EKF_AttitudeCache *cache,
-                                 float *Fn,
-                                 float *Fb);
-
-// get measurement model jacobian for arrived measurements                        
-EKF_status_enum EKF_get_measurement_jacobian(const float *x_hat0,
-                                             const float *IMUMeasurements,
-                                             const EKF_measurement *measurements,
-                                             float *H);
 
 
 

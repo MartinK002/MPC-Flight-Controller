@@ -5,6 +5,9 @@
 // to be generated as a separate h and c file
 // #include "covariance.h"
 const float Q[Q_NUM_NON_ZERO_ELEMENTS];
+const uint8_t QrowIdx[Q_NUM_NON_ZERO_ELEMENTS];
+const uint8_t QcolIdx[Q_NUM_NON_ZERO_ELEMENTS];
+
 const float R_baro;
 const float R_mag[EKF_MAG_MEAS_DIM];
 const float R_GPS[EKF_GPS_MEAS_DIM];
@@ -55,6 +58,69 @@ const uint8_t rowLenHmag[3] = {
         3, 3, 3
 };
 
+/* Statics */
+static inline void EKF_get_sys_jacobian(const float *x_hat0,
+                                        const float *IMUMeasurements,
+                                        const EKF_AttitudeCache *cache,
+                                        float *Fn,
+                                        float *Fb);
+
+static inline void EKF_prior_update_xhat(const float *x_hat0,
+                                         const float *IMUMeasurements,
+                                         const EKF_AttitudeCache *cache,
+                                         float *x_hat);
+                                         
+                                         
+static inline void EKF_precompute_attitude_cache(const float *x_hat0, 
+                                                 EKF_AttitudeCache *c);
+
+                                                 
+static inline void EKF_get_model_measurements(const float *x_hat0,
+                                              const EKF_measurement *singleMeasurement,
+                                              const EKF_AttitudeCache *attitudeTermCache,
+                                              float *y_hat);
+
+static inline EKF_status_enum EKF_update_GPS(const float *x_hat0,
+                                             const float *r,
+                                             const float *P0,
+                                             float *x_hatNew,
+                                             float *PNew);
+
+static inline EKF_status_enum EKF_update_baro(const float *x_hat0,
+                                              const float *r,
+                                              const float *P0, 
+                                              float *x_hatNew,
+                                              float *PNew);                                             
+                                             
+                                             
+static inline EKF_status_enum EKF_update_mag(const float *x_hat0,
+                                  const float *r,
+                                  const float *P0, 
+                                  const EKF_AttitudeCache *attitudeTermCache,
+                                  float *x_hatNew,
+                                  float *PNew);
+                                  
+static inline void get_gain_from_lin_sys(const float *L,
+                                         const float *Y,
+                                         const size_t numColsY,
+                                         const size_t dimL,
+                                         float *K);
+                                         
+static inline void update_states(const float *x_hat0,
+                                 const float *r,
+                                 const float *K,
+                                 const size_t measDim,
+                                 float *x_hatNew);
+                                 
+                                 
+static inline void EKF_get_mag_jacobian(const float *x_hat0, 
+                                        const EKF_AttitudeCache *attitudeTermCache, 
+                                        float *Hmag);                                 
+
+
+
+
+                                        
 // General wrapper of EKF
 EKF_status_enum EKF_wrapper(const bool initialize,
                             const float *x_hat_init,
@@ -780,7 +846,6 @@ static inline EKF_status_enum EKF_update_mag(const float *x_hat0,
                                   float *x_hatNew,
                                   float *PNew)
 {
-    float K[EKF_NUM_ERR_STATES * EKF_MAG_MEAS_DIM];
     float S_mag[EKF_MAG_MEAS_DIM * EKF_MAG_MEAS_DIM] = {0};
 
     float Hmag[EKF_HMAG_NON_ZERO_ELEMENTS];
