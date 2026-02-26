@@ -2,15 +2,97 @@
 
 
 /* Covariance matrices */
-// to be generated as a separate h and c file
-// #include "covariance.h"
-const float Q[Q_NUM_NON_ZERO_ELEMENTS];
-const uint8_t QrowIdx[Q_NUM_NON_ZERO_ELEMENTS];
-const uint8_t QcolIdx[Q_NUM_NON_ZERO_ELEMENTS];
+const float Q[Q_NUM_NON_ZERO_ELEMENTS] = {
+                0.0010E-4,
+                0.0024E-4,
+                0.0010E-4,
+                0.0022E-4,
+                0.0010E-4,
+                0.0023E-4,
+                0.4800E-4,
+                0.4400E-4,
+                0.4500E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0011E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.1000E-4
+};
 
-const float R_baro;
-const float R_mag[EKF_MAG_MEAS_DIM];
-const float R_GPS[EKF_GPS_MEAS_DIM];
+const uint8_t QrowIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
+     1,
+     1,
+     2,
+     2,
+     3,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+};
+
+const uint8_t QcolIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
+     1,
+     4,
+     2,
+     5,
+     3,
+     6,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+};
+
+const float R_baro = 74.276818559999995f;
+
+const float R_mag[EKF_MAG_MEAS_DIM] = {
+   0.001453300000000f,
+   0.001088600000000f,
+   0.000929920000000f
+};
+
+const float R_GPS[EKF_GPS_MEAS_DIM] = {
+   8.792411039999999f,
+   8.792411039999999f,
+   8.792411039999999f,
+   0.000625000000000f,
+   0.000625000000000f,
+   0.000625000000000f
+};
 
 
 /* System jacobians */
@@ -250,50 +332,60 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     // + FnPnbFb' + FbPnbFn'
     for (size_t i = 0; i < PNN_NUM_ROWS; i++)
     {
-        for (size_t j = 0; j < PNN_NUM_COLS; j++)
+        for (size_t j = 0; j < EKF_FB_NUM_ROWS; j++)
         {
             float sum = 0.0f;
 
-            // loop over nonzeros of Fn row i
             int aStart = rowPtrFn[i];
-            int aEnd = rowPtrFn[i] + rowLenFn[i];
+            int aEnd   = aStart + rowLenFn[i];
+
             for (int a = aStart; a < aEnd; a++)
             {
-                int k = Fn_col[a];   // column index in Fn
+                int k = Fn_col[a];
                 float Fik = Fn[a];
 
                 int bStart = rowPtrFb[j];
-                int bEnd = rowPtrFb[j] + rowLenFb[j];
-                // loop over nonzeros of Fb row j
+                int bEnd   = bStart + rowLenFb[j];
+
                 for (int b = bStart; b < bEnd; b++)
                 {
-                    int l = Fb_col[b];  // column index in Fb
+                    int l = Fb_col[b];
                     float Fjl = Fb[b];
 
-                    sum += Fik * Pnb[IDX(k,l,PNB_NUM_COLS)] * Fjl;
+                    sum += Fik * Pnb[IDX(k, l, PNB_NUM_COLS)] * Fjl;
                 }
             }
 
-            PnnNew[IDX(i,j,PNN_NUM_COLS)] += sum;
-            PnnNew[IDX(j,i, PNN_NUM_COLS)] += sum;   // add transpose immediately
+            size_t j_full = j + EKF_FB_ROW_OFFSET;
+
+            PnnNew[IDX(i, j_full, PNN_NUM_COLS)] += sum;
+            PnnNew[IDX(j_full, i, PNN_NUM_COLS)] += sum;
         }
     }
 
     // + FbPbbFb'
-    for (size_t i = 0; i < PNN_NUM_ROWS; i++)
+    //float temp[PNN_NUM_COLS * PNN_NUM_ROWS] = {0};
+    for (size_t i = 0; i < EKF_FB_NUM_ROWS; i++)
     {
-        for (size_t j = i; j < PNN_NUM_COLS; j++)
+        size_t I = i + EKF_FB_ROW_OFFSET;          
+
+        for (size_t j = i; j < EKF_FB_NUM_ROWS; j++)
         {
+            size_t J = j + EKF_FB_ROW_OFFSET;
+
             float sum = 0.0f;
+
             int aStart = rowPtrFb[i];
-            int aEnd = aStart + rowLenFb[i];
+            int aEnd   = aStart + rowLenFb[i];
+
             for (int a = aStart; a < aEnd; a++)
             {
                 int k = Fb_col[a];
                 float Fik = Fb[a];
 
                 int bStart = rowPtrFb[j];
-                int bEnd = rowPtrFb[j] + rowLenFb[j];
+                int bEnd   = rowPtrFb[j] + rowLenFb[j];
+
                 for (int b = bStart; b < bEnd; b++)
                 {
                     int l = Fb_col[b];
@@ -303,9 +395,15 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
                 }
             }
 
-            PnnNew[IDX(i,j,PNN_NUM_COLS)] += sum;
-            if (i != j)
-                PnnNew[IDX(j,i,PNN_NUM_COLS)] += sum;  // symmetry
+            // write into shifted location
+            PnnNew[IDX(I, J, PNN_NUM_COLS)] += sum;
+            //temp  [IDX(I, J, PNN_NUM_COLS)] += sum;
+
+            if (I != J)
+            {
+                PnnNew[IDX(J, I, PNN_NUM_COLS)] += sum;
+                //temp  [IDX(J, I, PNN_NUM_COLS)] += sum;
+            }
         }
     }
 
@@ -329,7 +427,9 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
         }
     }
 
-    // + FbPb
+
+    // + FbPbb
+    //float temp[PNB_NUM_ROWS*PNB_NUM_COLS] = {0};
     for (size_t i = 0; i < PNB_NUM_ROWS; i++)
     {
         
@@ -342,10 +442,12 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
 
             for (size_t j = 0; j < PNB_NUM_COLS; j++)
             {
-                PnbNew[IDX(i,j,PNB_NUM_COLS)] += Fik * Pbb[IDX(k, j, PBB_NUM_COLS)]; // accumulate on PnbNew from previous loop
+                PnbNew[IDX(i + EKF_FB_ROW_OFFSET,j,PNB_NUM_COLS)] += Fik * Pbb[IDX(k, j, PBB_NUM_COLS)]; // accumulate on PnbNew from previous loop
+                //temp[IDX(i + EKF_FB_ROW_OFFSET,j,PNB_NUM_COLS)] += Fik * Pbb[IDX(k, j, PBB_NUM_COLS)];
             }
         }
     }
+
 
     // Packing to PNew
     // Pnn
@@ -375,12 +477,12 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
     }
 
     /* Process noise covariance increment */
-    for (size_t i = 0; i < Q_NUM_NON_ZERO_ELEMENTS; i++){
+   for (size_t i = 0; i < Q_NUM_NON_ZERO_ELEMENTS; i++){
         uint8_t row = QrowIdx[i];
         uint8_t col = QcolIdx[i];
 
         PNew[IDX(row, col, P_NUM_COLS)] += Q[i];
-        if(row != col)
+       if(row != col)
             PNew[IDX(col, row, P_NUM_COLS)] += Q[i];
     }
 

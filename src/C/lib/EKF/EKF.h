@@ -3,6 +3,7 @@
 
 // includes of dependencies
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include "matops.h"
@@ -71,6 +72,8 @@
 
 #define EKF_FN_NON_ZERO_ELEMENTS 16U
 #define EKF_FB_NON_ZERO_ELEMENTS 22U
+#define EKF_FB_NUM_ROWS 6U
+#define EKF_FB_ROW_OFFSET 3U
 
 #define EKF_HMAG_NON_ZERO_ELEMENTS 9U
 
@@ -104,7 +107,7 @@
 #define T0 288.15f
 #define ALT_ASL 122.0f
 
-#define Q_NUM_NON_ZERO_ELEMENTS 10U
+#define Q_NUM_NON_ZERO_ELEMENTS 22U
 
 
 // enum definitions
