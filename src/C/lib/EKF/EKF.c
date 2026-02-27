@@ -749,7 +749,8 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
     // get model measurements
     float y_hat[EKF_MAX_MEAS_DIM] = {0};
     EKF_AttitudeCache attitudeTermCache;
-    EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
+    if(singleMeasurement->measurementType == EKF_MEAS_MAG)
+        EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache); // avoid calculating cache if its not a mag update
     EKF_get_model_measurements(x_hat0, singleMeasurement, &attitudeTermCache, y_hat);
 
 
@@ -886,7 +887,7 @@ static inline EKF_status_enum EKF_update_GPS(const float *x_hat0,
     {
         for(size_t j = 0; j < EKF_NUM_ERR_STATES; j++)
         {
-            HP[IDX(i, j, EKF_GPS_MEAS_DIM)] = P0[IDX(j, i, P_NUM_COLS)];
+            HP[IDX(i, j, EKF_NUM_ERR_STATES)] = P0[IDX(i, j, P_NUM_COLS)];
         }
     }
 
