@@ -750,14 +750,17 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
     float y_hat[EKF_MAX_MEAS_DIM] = {0};
     EKF_AttitudeCache attitudeTermCache;
     if(singleMeasurement->measurementType == EKF_MEAS_MAG)
+    {
         EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache); // avoid calculating cache if its not a mag update
+    }
     EKF_get_model_measurements(x_hat0, singleMeasurement, &attitudeTermCache, y_hat);
 
 
     // get residual
-    float r[EKF_MAX_MEAS_DIM];
+    float r[EKF_MAX_MEAS_DIM] = {0};
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
+    
     
     switch(singleMeasurement->measurementType)
     {
@@ -954,7 +957,6 @@ static inline EKF_status_enum EKF_update_mag(const float *x_hat0,
     float Hmag[EKF_HMAG_NON_ZERO_ELEMENTS];
     EKF_get_mag_jacobian(x_hat0, attitudeTermCache, Hmag);
 
-
     // do H*P*H + R
     for (size_t i = 0; i < EKF_MAG_MEAS_DIM; i++)
     {
@@ -1015,8 +1017,7 @@ static inline EKF_status_enum EKF_update_mag(const float *x_hat0,
             }
         }
     }
-
-    
+   
     // get kalman gain K
     float K[EKF_NUM_ERR_STATES * EKF_MAG_MEAS_DIM] = {0};
     get_gain_from_lin_sys(L, HP, EKF_NUM_ERR_STATES, EKF_MAG_MEAS_DIM, K);
@@ -1080,6 +1081,7 @@ static inline EKF_status_enum EKF_update_baro(const float *x_hat0,
 
     float h_baro = PRESS_ASL * c1 * c2 * powf((1.0f - c1*(h+ALT_ASL)), (c2 - 1.0f));
     float S_baro = h_baro*h_baro*P33 + 2.0f * h_baro * P319 + P1919 + R_baro;
+
     if(S_baro <= 0.0f)
         return EKF_ERR_CHOL_FAILED;
 
@@ -1095,7 +1097,6 @@ static inline EKF_status_enum EKF_update_baro(const float *x_hat0,
         K[i] = HP[i] * S_baro_reciprocal;
     }
 
-    
     // update states
     update_states(x_hat0, r, K, EKF_BARO_MEAS_DIM, x_hatNew);
 
@@ -1189,17 +1190,17 @@ static inline void update_states(const float *x_hat0,
 
     // deltaX = K*r
     // we dont use mat_mul because r is padded to max dimension
-    float deltaX[EKF_NUM_ERR_STATES];
+    float deltaX[EKF_NUM_ERR_STATES] = {0};
     for (size_t row = 0; row < EKF_NUM_ERR_STATES; row++)
     {
         float acc = 0.0f;
         for (size_t k = 0; k < measDim; k++)
         {
-            acc += K[IDX(row, k, EKF_MAX_MEAS_DIM)] * r[k];
+            acc += K[IDX(row, k, measDim)] * r[k];
         }
         deltaX[row] = acc;
     }
-
+       
     // update pos and vel
     for(size_t i = EKF_POS_X; i < EKF_VEL_Z + 1; i++)
         x_hatNew[i] = x_hat0[i] + deltaX[i];
