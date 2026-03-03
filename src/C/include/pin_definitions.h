@@ -3,7 +3,7 @@
 
 #include "stm32f4xx_hal.h"
 
-#define IMU_CS GPIO_PIN_4
-#define IMU_CS_PORT GPIOA
+#define IMU_CS GPIO_PIN_0
+#define IMU_CS_PORT GPIOB
 
 #endif
