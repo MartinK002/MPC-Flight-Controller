@@ -3,7 +3,10 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <math.h>
+#include <stdlib.h>
 #include "main.h"
+#include "EKF.h"
 
 
 #define GPS_DMA_BUF_SIZE 512U
@@ -24,6 +27,23 @@
 // msg length values
 #define UBX_NAV_PVT_LEN 92U
 #define UBX_NAV_COV_LEN 64U
+
+#define GPS_EARTH_RADIUS 6371000.0f
+
+// position of NED origin
+#define GPS_LAT_ORIGIN 0.0f
+#define GPS_LON_ORIGIN 0.0f
+#define GPS_HOME_POS_D -(ALT_ASL)
+
+
+#define GPS_PVT_NO_FIX 0U
+#define GPS_PVT_DR_FIX 1U
+#define GPS_PVT_2D_FIX 2U
+#define GPS_PVT_3D_FIX 3U
+#define GPS_PVT_GNSS_DR_FIX 4U
+#define GPS_PVT_TO_FIX 5U
+
+#define GPS_MAX_ITOW_DIFF 10 // max iTOW diff for pvt and cov to be considered in the same epoch
 
 
 typedef enum
@@ -61,7 +81,7 @@ typedef struct
 
 } ubx_parser_t;
 
-typedef struct
+typedef struct __attribute__((packed))
 {
     uint32_t iTOW;
     uint16_t year;
@@ -99,7 +119,7 @@ typedef struct
 
     uint8_t additionalFlags1;
 
-    uint8_t reservedNotApplicable;
+    uint8_t reservedNotApplicable[5];
 
     int32_t headVeh;
 
@@ -114,7 +134,7 @@ typedef struct
     uint8_t version;
     uint8_t posCovValid;
     uint8_t velCovValid;
-    uint8_t reservedNotApplicable;
+    uint8_t reservedNotApplicable[9];
 
     float posCovNN;
     float posCovNE;
@@ -132,7 +152,51 @@ typedef struct
 
 } ubx_nav_cov_t;
 
+typedef struct
+{
+    ubx_nav_pvt_t nav;
+    ubx_nav_cov_t cov;
+
+    bool nav_valid;
+    bool cov_valid;
+
+} gps_staging_t;
+
+typedef struct
+{
+    ubx_nav_pvt_t nav;
+    ubx_nav_cov_t cov;
+} gps_epoch_t;
+
+
+typedef enum
+{
+    GPS_COV_OK,
+    GPS_VEL_COV_BAD,
+    GPS_POS_COV_BAD,
+    GPS_COV_BAD,
+} gps_cov_status;
+
+typedef enum
+{
+    GPS_PVT_3D_SOL,
+    GPS_PVT_2D_SOL,
+    GPS_PVT_BAD_SOL_NO_FIX,
+} gps_pvt_status;
+
+// DMA config and byte parsing
 void gps_uart_dma_config(void);
 void ubx_parse_byte(ubx_parser_t *p, uint8_t byte);
+
+
+// get nav data and cov matrix
+gps_cov_status gps_get_cov_matrix_from_nav_cov(ubx_nav_cov_t *cov, float *R_GPS);
+gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t *cov, float *R_GPS);
+gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED);
+
+
+// processing pairing and getting current epoch
+void gps_process_pairing(void);
+bool gps_get_epoch(gps_epoch_t *out);
 
 #endif

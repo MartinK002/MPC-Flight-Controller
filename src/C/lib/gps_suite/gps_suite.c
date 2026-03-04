@@ -5,8 +5,12 @@ extern UART_HandleTypeDef huart2;
 
 // parser
 uint8_t gps_dma_buf[GPS_DMA_BUF_SIZE];
-volatile uint16_t gps_old_pos = 0;
+uint16_t gps_old_pos = 0;
 ubx_parser_t parser;
+
+static gps_staging_t staging;
+static gps_epoch_t paired_epoch;
+static bool epoch_ready = false;
 
 // sets up idle interrupt and disables halfway interrupt
 // to be called after MX_USARTx_UART_Init();
@@ -14,8 +18,6 @@ void gps_uart_dma_config(void)
 {
     HAL_UARTEx_ReceiveToIdle_DMA(&huart2, gps_dma_buf, GPS_DMA_BUF_SIZE);
     __HAL_DMA_DISABLE_IT(huart2.hdmarx, DMA_IT_HT);
-
-    return;
 }
 
 
@@ -149,9 +151,302 @@ void ubx_parse_byte(ubx_parser_t *p, uint8_t byte)
             if(byte == p->ck_b)
             {
                 p->msg_ready = true;
+                if (p->msg_class == UBX_NAV_PVT_CLASS && 
+                    p->msg_id == UBX_NAV_PVT_ID && 
+                    p->length == sizeof(ubx_nav_pvt_t))
+                {
+                    memcpy(&staging.nav, p->payload, sizeof(staging.nav));
+                    staging.nav_valid = true;
+                }
+
+                if (p->msg_class == UBX_NAV_COV_CLASS && 
+                    p->msg_id == UBX_NAV_COV_ID && 
+                    p->length == sizeof(ubx_nav_cov_t))
+                {
+                    memcpy(&staging.cov, p->payload, sizeof(staging.cov));
+                    staging.cov_valid = true;
+                }
             }
             p->state = UBX_WAIT_SYNC1;
+
             break;
 
     }
+}
+
+gps_cov_status gps_get_cov_matrix_from_nav_cov(ubx_nav_cov_t *cov, float *R_GPS)
+{
+
+    // This function extracts the gps measurement covariance matrix from the NAV_COV message
+    // This function assumes a 3D fix has been acquired and fills out the R_GPS row major array accordingly.
+    // The output of this function must be pre-processed according to the PVT fix type before injecting into the EKF.
+
+
+    for(size_t i = 0; i < 12; i++)
+    {
+        R_GPS[i] = 0.0f;
+    }
+
+    bool posValid = false;
+    bool velValid = false;
+    if(cov->posCovValid)
+    {
+        R_GPS[0] = cov->posCovNN;
+        R_GPS[1] = cov->posCovNE;
+        R_GPS[2] = cov->posCovND;
+        R_GPS[3] = cov->posCovEE;
+        R_GPS[4] = cov->posCovED;
+        R_GPS[5] = cov->posCovDD;
+        posValid = true;
+
+    }
+
+    if(cov->velCovValid)
+    {
+        R_GPS[6] = cov->velCovNN;
+        R_GPS[7] = cov->velCovNE;
+        R_GPS[8] = cov->velCovND;
+        R_GPS[9] = cov->velCovEE;
+        R_GPS[10] = cov->velCovED;
+        R_GPS[11] = cov->velCovDD;
+        velValid = true;
+    }
+
+    if(posValid && velValid)
+        return GPS_COV_OK;
+
+    else if(posValid && !velValid)
+        return GPS_VEL_COV_BAD;
+
+    else if(velValid && !posValid)
+        return GPS_POS_COV_BAD;
+
+    else
+        return GPS_COV_BAD;
+
+
+}
+
+gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t *cov, float *R_GPS)
+{
+
+    // This function extracts the covariance matrix in case the covariance message is invalid.
+    // This is done by using accuracy estimates in the PVT message to estimate measurement variance.
+    // The output R_GPS is the row major upper triangle of the eponymous measurement covariance matrix.
+    // This output array must be adapted and pre-processed before use in the EKF much like the position and velocity measurements,
+    // i.e. depending on the fix type.
+
+    
+    switch(nav->fixType)
+    {
+        case(GPS_PVT_NO_FIX):
+        {
+            return GPS_COV_BAD;
+        }
+
+        case(GPS_PVT_3D_FIX):
+        {
+            float hAcc = nav->hAcc / 1000;
+            float vAcc = nav->vAcc / 1000;
+
+            if(cov->posCovValid == 0)
+            {
+                R_GPS[0] = hAcc * hAcc;
+                R_GPS[1] = 0.0f;
+                R_GPS[2] = 0.0f;
+                R_GPS[3] = hAcc * hAcc;
+                R_GPS[4] = 0.0f;
+                R_GPS[5] = vAcc * vAcc;
+            }
+
+            float sAcc = nav->sAcc / 1000;
+            if(cov->velCovValid == 0)
+            {
+                R_GPS[6] = sAcc * sAcc;
+                R_GPS[7] = 0.0f;
+                R_GPS[8] = 0.0f;
+                R_GPS[9] = sAcc * sAcc;
+                R_GPS[10] = 0.0f;
+                R_GPS[11] = sAcc * sAcc;
+            }
+
+
+            return GPS_COV_OK;
+        }
+
+        case(GPS_PVT_2D_FIX):
+        {
+            float hAcc = nav->hAcc / 1000;
+
+            if(cov->posCovValid == 0)
+            {
+                R_GPS[0] = hAcc * hAcc;
+                R_GPS[1] = 0.0f;
+                R_GPS[2] = 0.0f;
+                R_GPS[3] = hAcc * hAcc;
+                R_GPS[4] = 0.0f;
+                R_GPS[5] = 0.0f;
+            }
+
+            float sAcc = nav->sAcc / 1000;
+
+            if(cov->velCovValid == 0)
+            {
+                R_GPS[6] = sAcc * sAcc;
+                R_GPS[7] = 0.0f;
+                R_GPS[8] = 0.0f;
+                R_GPS[9] = sAcc * sAcc;
+                R_GPS[10] = 0.0f;
+                R_GPS[11] = 0.0f;
+            }
+
+
+            return GPS_COV_OK;
+        }
+
+        default:
+        {
+            return GPS_COV_BAD;
+        }
+    }
+}
+
+gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED)
+{
+
+    // This function extracts the navigation data from the UBX nav message and converts it to NED values
+    // The function only populates the output vectors posNED and velNED if fix is valid and if
+    // the fix is 2D or 3D.
+    // In the latter respective cases, the pos and vel vectors are filled accordingly.
+    // This function does not pre-process the EKF measurement data, it has to be done separately.
+
+    if(((nav->fixStatusFlags >> 0) & 1) == 0)
+        return GPS_PVT_BAD_SOL_NO_FIX;
+    
+    switch(nav->fixType)
+    {
+        case(GPS_PVT_NO_FIX):
+        {
+            return GPS_PVT_BAD_SOL_NO_FIX;
+        }
+
+        case(GPS_PVT_3D_FIX):
+        {
+            // convert to radians and scale from 1e7
+            float lat = (float)nav->lat * 1e-7f * (3.14159f / 180);
+            float lon = (float)nav->lon * 1e-7f * (3.14159f / 180);
+
+            // get position values wrt lat and longitude
+            float posN = GPS_EARTH_RADIUS * (lat - GPS_LAT_ORIGIN);
+            float posE = GPS_EARTH_RADIUS * cosf(GPS_LAT_ORIGIN) * (lon - GPS_LON_ORIGIN);
+            float posD = - ((float)nav->hMSL / 1000 - ALT_ASL);
+
+            // scale from mm/s to m/s
+            float velN = nav->velN / 1000;
+            float velE = nav->velE / 1000;
+            float velD = nav->velD / 1000;
+
+            // export to position and velocity vector
+            posNED[0] = posN;
+            posNED[1] = posE;
+            posNED[2] = posD;
+
+            velNED[0] = velN;
+            velNED[1] = velE;
+            velNED[2] = velD;
+
+            return GPS_PVT_3D_SOL;
+        }
+
+        case(GPS_PVT_2D_FIX):
+        {
+            // convert to radians and scale from 1e7
+           float lat = (float)nav->lat * 1e-7f * (3.14159f / 180);
+           float lon = (float)nav->lon * 1e-7f * (3.14159f / 180); 
+           
+           // get position values wrt lat and longitude
+           float posN = GPS_EARTH_RADIUS * (lat - GPS_LAT_ORIGIN);
+           float posE = GPS_EARTH_RADIUS * cosf(GPS_LAT_ORIGIN) * (lon - GPS_LON_ORIGIN);
+
+           // scale from mm/s to m/s
+           float velN = nav->velN / 1000;
+           float velE = nav->velE / 1000;
+
+           // export to measurement vector
+           // in 2D case we set D components to 0
+           posNED[0] = posN;
+           posNED[1] = posE;
+           posNED[2] = 0.0f;
+
+           velNED[0] = velN;
+           velNED[1] = velE;
+           velNED[2] = 0.0f;
+
+           return GPS_PVT_2D_SOL;
+        }
+
+        default:
+        {
+            // covers the cases where dead reckoning is involved
+            return GPS_PVT_BAD_SOL_NO_FIX;
+        }
+    }
+    
+    
+}
+
+
+
+void gps_process_pairing(void)
+{
+    __disable_irq();
+
+    if(staging.nav_valid && staging.cov_valid)
+    {
+        if(abs((int32_t)(staging.nav.iTOW - staging.cov.iTOW)) <= GPS_MAX_ITOW_DIFF)
+        {
+            
+
+            paired_epoch.nav = staging.nav;
+            paired_epoch.cov = staging.cov;
+
+            epoch_ready = true;
+
+            staging.nav_valid = false;
+            staging.cov_valid = false;
+
+        }
+        else
+        {
+            // Handle mismatch:
+            // Keep the newer one, discard the older one
+
+            if(staging.nav.iTOW > staging.cov.iTOW)
+            {
+                staging.cov_valid = false;
+                epoch_ready = false;
+            }
+            else
+            {
+                staging.nav_valid = false;
+                epoch_ready = false;
+            }
+        }
+    }
+    __enable_irq();
+}
+
+bool gps_get_epoch(gps_epoch_t *out)
+{
+    if(!epoch_ready)
+        return false;
+
+    __disable_irq();
+
+    *out = paired_epoch;
+    epoch_ready = false;
+
+    __enable_irq();
+
+    return true;
 }
