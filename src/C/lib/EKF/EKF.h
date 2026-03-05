@@ -105,7 +105,7 @@
 #define TEMP_LAPSE 0.0065f
 #define GAS_CONST 287.0057f
 #define T0 288.15f
-#define ALT_ASL 122.0f
+#define ALT_ASL 167.9f
 
 #define Q_NUM_NON_ZERO_ELEMENTS 22U
 
@@ -176,7 +176,6 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
                              const EKF_measurement *singleMeasurement,
                              float *x_hatNew, 
                              float *PNew);
-
 
 
 #endif

@@ -6,7 +6,7 @@ extern UART_HandleTypeDef huart2;
 // parser
 uint8_t gps_dma_buf[GPS_DMA_BUF_SIZE];
 uint16_t gps_old_pos = 0;
-ubx_parser_t parser;
+ubx_parser_t parser = {0};
 
 static gps_staging_t staging;
 static gps_epoch_t paired_epoch;
@@ -148,6 +148,7 @@ void ubx_parse_byte(ubx_parser_t *p, uint8_t byte)
         }
 
         case UBX_WAIT_CK_B:
+        {
             if(byte == p->ck_b)
             {
                 p->msg_ready = true;
@@ -170,6 +171,7 @@ void ubx_parse_byte(ubx_parser_t *p, uint8_t byte)
             p->state = UBX_WAIT_SYNC1;
 
             break;
+        }
 
     }
 }
@@ -246,8 +248,8 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
 
         case(GPS_PVT_3D_FIX):
         {
-            float hAcc = nav->hAcc / 1000;
-            float vAcc = nav->vAcc / 1000;
+            float hAcc = (float)(nav->hAcc) / 1000;
+            float vAcc = (float)(nav->vAcc) / 1000;
 
             if(cov->posCovValid == 0)
             {
@@ -259,7 +261,7 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
                 R_GPS[5] = vAcc * vAcc;
             }
 
-            float sAcc = nav->sAcc / 1000;
+            float sAcc = (float)(nav->sAcc) / 1000;
             if(cov->velCovValid == 0)
             {
                 R_GPS[6] = sAcc * sAcc;
@@ -271,12 +273,12 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
             }
 
 
-            return GPS_COV_OK;
+            return GPS_COV_DEGRADED;
         }
 
         case(GPS_PVT_2D_FIX):
         {
-            float hAcc = nav->hAcc / 1000;
+            float hAcc = (float)(nav->hAcc) / 1000;
 
             if(cov->posCovValid == 0)
             {
@@ -288,7 +290,7 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
                 R_GPS[5] = 0.0f;
             }
 
-            float sAcc = nav->sAcc / 1000;
+            float sAcc = (float)(nav->sAcc) / 1000;
 
             if(cov->velCovValid == 0)
             {
@@ -301,7 +303,7 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
             }
 
 
-            return GPS_COV_OK;
+            return GPS_COV_DEGRADED;
         }
 
         default:
@@ -320,7 +322,9 @@ gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED
     // In the latter respective cases, the pos and vel vectors are filled accordingly.
     // This function does not pre-process the EKF measurement data, it has to be done separately.
 
-    if(((nav->fixStatusFlags >> 0) & 1) == 0)
+    // no sol if fix invalid (0) or if lat lon height is invalid (1)
+    if(((nav->fixStatusFlags >> 0) & 1) == 0 ||
+       ((nav->additionalFlags1 >> 0) & 1) == 1)
         return GPS_PVT_BAD_SOL_NO_FIX;
     
     switch(nav->fixType)
@@ -333,8 +337,8 @@ gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED
         case(GPS_PVT_3D_FIX):
         {
             // convert to radians and scale from 1e7
-            float lat = (float)nav->lat * 1e-7f * (3.14159f / 180);
-            float lon = (float)nav->lon * 1e-7f * (3.14159f / 180);
+            float lat = (float)nav->lat * GPS_DEG_CONVERSION_CONSTANT * GPS_DEG_TO_RAD;
+            float lon = (float)nav->lon * GPS_DEG_CONVERSION_CONSTANT * GPS_DEG_TO_RAD;
 
             // get position values wrt lat and longitude
             float posN = GPS_EARTH_RADIUS * (lat - GPS_LAT_ORIGIN);
@@ -342,9 +346,9 @@ gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED
             float posD = - ((float)nav->hMSL / 1000 - ALT_ASL);
 
             // scale from mm/s to m/s
-            float velN = nav->velN / 1000;
-            float velE = nav->velE / 1000;
-            float velD = nav->velD / 1000;
+            float velN = (float)(nav->velN) / 1000;
+            float velE = (float)(nav->velE) / 1000;
+            float velD = (float)(nav->velD) / 1000;
 
             // export to position and velocity vector
             posNED[0] = posN;
@@ -361,16 +365,16 @@ gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED
         case(GPS_PVT_2D_FIX):
         {
             // convert to radians and scale from 1e7
-           float lat = (float)nav->lat * 1e-7f * (3.14159f / 180);
-           float lon = (float)nav->lon * 1e-7f * (3.14159f / 180); 
+           float lat = (float)nav->lat * GPS_DEG_CONVERSION_CONSTANT * GPS_DEG_TO_RAD;
+           float lon = (float)nav->lon * GPS_DEG_CONVERSION_CONSTANT * GPS_DEG_TO_RAD; 
            
            // get position values wrt lat and longitude
            float posN = GPS_EARTH_RADIUS * (lat - GPS_LAT_ORIGIN);
            float posE = GPS_EARTH_RADIUS * cosf(GPS_LAT_ORIGIN) * (lon - GPS_LON_ORIGIN);
 
            // scale from mm/s to m/s
-           float velN = nav->velN / 1000;
-           float velE = nav->velE / 1000;
+           float velN = (float)(nav->velN) / 1000;
+           float velE = (float)(nav->velE) / 1000;
 
            // export to measurement vector
            // in 2D case we set D components to 0

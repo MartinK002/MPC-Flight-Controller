@@ -31,8 +31,11 @@
 #define GPS_EARTH_RADIUS 6371000.0f
 
 // position of NED origin
-#define GPS_LAT_ORIGIN 0.0f
-#define GPS_LON_ORIGIN 0.0f
+#define GPS_DEG_TO_RAD 0.0174533f
+#define GPS_DEG_CONVERSION_CONSTANT 1e-7f
+
+#define GPS_LAT_ORIGIN (45.850602320788234f * GPS_DEG_TO_RAD)
+#define GPS_LON_ORIGIN (16.041479722403444f * GPS_DEG_TO_RAD)
 #define GPS_HOME_POS_D -(ALT_ASL)
 
 
@@ -44,7 +47,6 @@
 #define GPS_PVT_TO_FIX 5U
 
 #define GPS_MAX_ITOW_DIFF 10 // max iTOW diff for pvt and cov to be considered in the same epoch
-
 
 typedef enum
 {
@@ -90,17 +92,12 @@ typedef struct __attribute__((packed))
     uint8_t hour;
     uint8_t min;
     uint8_t sec;
-
     uint8_t validityFlags;
-
     uint32_t tAcc;
     int32_t nano;
-
     uint8_t fixType;
     uint8_t fixStatusFlags;
-
     uint8_t additionalFlags;
-
     uint8_t numSV;
     int32_t lon;
     int32_t lat;
@@ -116,19 +113,15 @@ typedef struct __attribute__((packed))
     uint32_t sAcc;
     uint32_t headAcc;
     uint16_t pDOP;
-
     uint8_t additionalFlags1;
-
     uint8_t reservedNotApplicable[5];
-
     int32_t headVeh;
-
     int16_t magDec;
     uint16_t magAcc;
 
 } ubx_nav_pvt_t;
 
-typedef struct
+typedef struct __attribute__((packed))
 {
     uint32_t iTOW;
     uint8_t version;
@@ -175,6 +168,7 @@ typedef enum
     GPS_VEL_COV_BAD,
     GPS_POS_COV_BAD,
     GPS_COV_BAD,
+    GPS_COV_DEGRADED,
 } gps_cov_status;
 
 typedef enum
