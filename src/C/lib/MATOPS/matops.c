@@ -353,13 +353,14 @@ mat_op_err_enum qr_givens(float *A, size_t rows, size_t cols)
             float a = A[IDX(i-1,j,cols)];
             float b = A[IDX(i,j,cols)];
 
-            if(fabsf(b) < 1e-7f * fabsf(a))
+            if(fabsf(b) < 1e-7f * fabsf(a) || (fabsf(a) < 1e-12f && fabsf(b) < 1e-12f))
                 continue;
 
-            float r = hypotf(a,b);
+            float r = sqrtf(a*a + b*b);
 
-            float c = a / r;
-            float s = -b / r;
+            float oneOverr = 1.0f/r;
+            float c = a * oneOverr;
+            float s = -b * oneOverr;
 
             for(size_t k = j; k < cols; k++)
             {
@@ -377,6 +378,8 @@ mat_op_err_enum qr_givens(float *A, size_t rows, size_t cols)
                 A[IDX(j,k,cols)] = -A[IDX(j,k,cols)];
         }
     }
+
+    
 
     return MATH_ERR_OK;
 }

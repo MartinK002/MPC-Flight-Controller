@@ -96,42 +96,61 @@ const float R_GPS[EKF_GPS_MEAS_DIM] = {
 
 /* Covariance roots */
 /* Covariance matrices */
-const float Q12[Q_NUM_NON_ZERO_ELEMENTS] = {
-                0.0010E-4,
-                0.0024E-4,
-                0.0010E-4,
-                0.0022E-4,
-                0.0010E-4,
-                0.0023E-4,
-                0.4800E-4,
-                0.4400E-4,
-                0.4500E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0011E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.0010E-4,
-                0.1000E-4
+const float Q12[Q12_NUM_NON_ZERO_ELEMENTS] = {
+   0.0000400f,
+   0.0060000f,
+  -0.0000010f,
+   0.0000383f,
+   0.0057446f,
+  -0.0000010f,
+   0.0000387f,
+   0.0058095f,
+  -0.0000010f,
+   0.0034641f,
+  -0.0000010f,
+   0.0033166f,
+  -0.0000010f,
+   0.0033541f,
+  -0.0000010f,
+   0.0000270f,
+  -0.0000010f,
+   0.0000295f,
+  -0.0000010f,
+   0.0000355f,
+  -0.0000010f,
+   0.0002449f,
+   0.0002646f,
+   0.0003317f,
+   0.0000693f,
+   0.0000669f,
+   0.0000673f,
+   0.0000693f,
+   0.0000669f,
+   0.0000673f,
+   0.0031623f
 };
 
-const uint8_t Q12rowIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
+const uint8_t Q12rowIdx[Q12_NUM_NON_ZERO_ELEMENTS] = {
+     0,
+     0,
+     0,
      1,
      1,
+     1,
+     2,
      2,
      2,
      3,
      3,
      4,
+     4,
+     5,
      5,
      6,
+     6,
      7,
+     7,
+     8,
      8,
      9,
     10,
@@ -142,22 +161,31 @@ const uint8_t Q12rowIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
     15,
     16,
     17,
-    18,
-    19
+    18
 };
 
-const uint8_t Q12colIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
+const uint8_t Q12colIdx[Q12_NUM_NON_ZERO_ELEMENTS] = {
+     0,
+     3,
+     9,
      1,
      4,
+    10,
      2,
      5,
+    11,
      3,
-     6,
+     9,
      4,
+    10,
      5,
+    11,
      6,
+    12,
      7,
+    13,
      8,
+    14,
      9,
     10,
     11,
@@ -167,8 +195,7 @@ const uint8_t Q12colIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
     15,
     16,
     17,
-    18,
-    19
+    18
 };
 
 
@@ -1483,20 +1510,9 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
         STemp[IDX(row + EKF_NUM_ERR_STATES, col, EKF_NUM_ERR_STATES)] = Q12[i];
     }
 
-    // DEBUG
-    printf("STemp:\n");
-    for(size_t i = 0; i < 2*EKF_NUM_ERR_STATES; i++)
-    {
-        for(size_t j = 0; j < EKF_NUM_ERR_STATES; j++)
-        {
-            printf("%f ", STemp[IDX(i,j, EKF_NUM_ERR_STATES)]);
-        }
-        printf("\n");
-    }
 
     mat_op_err_enum merr = qr_givens(STemp, 2*EKF_NUM_ERR_STATES, EKF_NUM_ERR_STATES);
-
-
+    
     for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
