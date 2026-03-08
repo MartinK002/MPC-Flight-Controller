@@ -115,6 +115,10 @@ mat_op_err_enum mat_scale(const float *A,
 mat_op_err_enum quat_mul(const float *q1,
                                 const float *q2,
                                 float *q);
+
+mat_op_err_enum qr_givens(float *A, 
+                          size_t rows, 
+                          size_t cols);
 // ***FUNCTION DECLARATIONS END***
 
 #endif

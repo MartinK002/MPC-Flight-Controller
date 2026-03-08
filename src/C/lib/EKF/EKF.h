@@ -105,9 +105,10 @@
 #define TEMP_LAPSE 0.0065f
 #define GAS_CONST 287.0057f
 #define T0 288.15f
-#define ALT_ASL 167.9f
+#define ALT_ASL 122.0f
 
 #define Q_NUM_NON_ZERO_ELEMENTS 22U
+#define Q12_NUM_NON_ZERO_ELEMENTS 11U
 
 
 // enum definitions
@@ -178,4 +179,10 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
                              float *PNew);
 
 
+// SREKF STUFF
+EKF_status_enum EKF_propagateSR(const float *x_hat0, 
+                                const float *S0, 
+                                const float *IMUMeasurements, 
+                                float *x_hatNew, 
+                                float *SNew);
 #endif

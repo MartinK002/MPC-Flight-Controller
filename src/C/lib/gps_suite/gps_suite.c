@@ -21,6 +21,7 @@ void gps_uart_dma_config(void)
 }
 
 
+// uart rx interrupt definition
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
     if (huart == &huart2)
@@ -56,6 +57,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
     }
 }
 
+
+// parse byte state machine
 void ubx_parse_byte(ubx_parser_t *p, uint8_t byte)
 {
     switch(p->state)
@@ -175,6 +178,8 @@ void ubx_parse_byte(ubx_parser_t *p, uint8_t byte)
 
     }
 }
+
+
 
 gps_cov_status gps_get_cov_matrix_from_nav_cov(ubx_nav_cov_t *cov, float *R_GPS)
 {

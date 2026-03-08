@@ -339,3 +339,45 @@ inline mat_op_err_enum quat_mul(const float *q1,
 
     return MATH_ERR_OK;
 }
+
+
+mat_op_err_enum qr_givens(float *A, size_t rows, size_t cols)
+{
+    if(!A)
+        return MATH_ERR_NULL_PTR;
+
+    for(size_t j = 0; j < cols; j++)
+    {
+        for(size_t i = rows - 1; i > j; i--)
+        {
+            float a = A[IDX(i-1,j,cols)];
+            float b = A[IDX(i,j,cols)];
+
+            if(fabsf(b) < 1e-7f * fabsf(a))
+                continue;
+
+            float r = hypotf(a,b);
+
+            float c = a / r;
+            float s = -b / r;
+
+            for(size_t k = j; k < cols; k++)
+            {
+                float t1 = A[IDX(i-1,k,cols)];
+                float t2 = A[IDX(i,k,cols)];
+
+                A[IDX(i-1,k,cols)] = c*t1 - s*t2;
+                A[IDX(i,k,cols)]   = s*t1 + c*t2;
+            }
+        }
+
+        if(A[IDX(j,j,cols)] < 0.0f)
+        {
+            for(size_t k=j;k<cols;k++)
+                A[IDX(j,k,cols)] = -A[IDX(j,k,cols)];
+        }
+    }
+
+    return MATH_ERR_OK;
+}
+

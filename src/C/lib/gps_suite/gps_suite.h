@@ -48,6 +48,8 @@
 
 #define GPS_MAX_ITOW_DIFF 10 // max iTOW diff for pvt and cov to be considered in the same epoch
 
+
+// parser state machine states
 typedef enum
 {
     UBX_WAIT_SYNC1,
@@ -63,6 +65,7 @@ typedef enum
 }ubx_state_t;
 
 
+// parser structure
 typedef struct
 {
     ubx_state_t state;
@@ -83,6 +86,8 @@ typedef struct
 
 } ubx_parser_t;
 
+
+// nav pvt message data structure
 typedef struct __attribute__((packed))
 {
     uint32_t iTOW;
@@ -121,6 +126,8 @@ typedef struct __attribute__((packed))
 
 } ubx_nav_pvt_t;
 
+
+// nav cov message data structure
 typedef struct __attribute__((packed))
 {
     uint32_t iTOW;
@@ -145,6 +152,8 @@ typedef struct __attribute__((packed))
 
 } ubx_nav_cov_t;
 
+
+// staging struct
 typedef struct
 {
     ubx_nav_pvt_t nav;
@@ -155,6 +164,8 @@ typedef struct
 
 } gps_staging_t;
 
+
+// gps epoch struct
 typedef struct
 {
     ubx_nav_pvt_t nav;
@@ -162,6 +173,7 @@ typedef struct
 } gps_epoch_t;
 
 
+// covariance message status
 typedef enum
 {
     GPS_COV_OK,
@@ -171,12 +183,15 @@ typedef enum
     GPS_COV_DEGRADED,
 } gps_cov_status;
 
+
+// pvt message status
 typedef enum
 {
     GPS_PVT_3D_SOL,
     GPS_PVT_2D_SOL,
-    GPS_PVT_BAD_SOL_NO_FIX,
+    GPS_PVT_BAD_SOL_NO_FIX,     // this includes dead-reckoning based fixes
 } gps_pvt_status;
+
 
 // DMA config and byte parsing
 void gps_uart_dma_config(void);

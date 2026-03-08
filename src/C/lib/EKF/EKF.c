@@ -94,6 +94,83 @@ const float R_GPS[EKF_GPS_MEAS_DIM] = {
    0.000625000000000f
 };
 
+/* Covariance roots */
+/* Covariance matrices */
+const float Q12[Q_NUM_NON_ZERO_ELEMENTS] = {
+                0.0010E-4,
+                0.0024E-4,
+                0.0010E-4,
+                0.0022E-4,
+                0.0010E-4,
+                0.0023E-4,
+                0.4800E-4,
+                0.4400E-4,
+                0.4500E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0011E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.0010E-4,
+                0.1000E-4
+};
+
+const uint8_t Q12rowIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
+     1,
+     1,
+     2,
+     2,
+     3,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+};
+
+const uint8_t Q12colIdx[Q_NUM_NON_ZERO_ELEMENTS] = {
+     1,
+     4,
+     2,
+     5,
+     3,
+     6,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+};
+
 
 /* System jacobians */
 // column index of element in value array Fn
@@ -803,7 +880,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
             for(size_t i = 0; i < singleMeasurement->dim; i++)
                 y_hat[i] = x_hat0[i + EKF_POS_X];
             
-            break;
+                break;
         }
 
         // mag measures magnetic vector in body frame
@@ -1268,3 +1345,169 @@ static inline void EKF_get_mag_jacobian(const float *x_hat0,
 
     return;
 }
+
+
+
+
+
+
+/* SR EKF STUFF */
+EKF_status_enum EKF_propagateSR(const float *x_hat0, 
+                                const float *S0, 
+                                const float *IMUMeasurements, 
+                                float *x_hatNew, 
+                                float *SNew)
+{
+    EKF_status_enum ekferr;
+
+    EKF_AttitudeCache attitudeTermCache;
+    EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
+
+    /* State vector update */
+    EKF_prior_update_xhat(x_hat0, IMUMeasurements, &attitudeTermCache, x_hatNew);
+
+
+    /* Covariance root propagation */
+
+
+    // we form a stacked matrix A = [F*S; Q12]
+    // we do QR on A to get the R matrix (upper triangular)
+    // R is new covariance root SNew
+    float Fn[EKF_FN_NON_ZERO_ELEMENTS];
+    float Fb[EKF_FB_NON_ZERO_ELEMENTS];
+    EKF_get_sys_jacobian(x_hat0, IMUMeasurements, &attitudeTermCache, Fn, Fb);
+
+
+    float Sn[EKF_NUM_NAV_STATES * EKF_NUM_NAV_STATES] = {0};
+    for(size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_NAV_STATES; j++)
+        {
+            Sn[IDX(i,j,EKF_NUM_NAV_STATES)] += S0[IDX(i,j,EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    float Snb[EKF_NUM_NAV_STATES * EKF_NUM_BIAS_STATES] = {0};
+    for(size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    {
+        for(size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
+        {
+            Snb[IDX(i,j, EKF_NUM_BIAS_STATES)] += S0[IDX(i,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    float Sb[EKF_NUM_BIAS_STATES * EKF_NUM_BIAS_STATES] = {0};
+    for(size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_BIAS_STATES; j++)
+        {
+            Sb[IDX(i, j, EKF_NUM_BIAS_STATES)] += S0[IDX(i + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    float STemp[2*EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+
+    // FS1 = Fn*Sn
+    for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    {
+        float *row = &STemp[i * EKF_NUM_ERR_STATES];
+
+        int aStart = rowPtrFn[i];
+        int aEnd = aStart + rowLenFn[i];
+        for (int a = aStart; a < aEnd; a++)
+        {
+            int k = Fn_col[a];
+            float Fik = Fn[a];
+
+            for (size_t j = k; j < EKF_NUM_NAV_STATES; j++)
+            {
+                row[j] += Fik * Sn[IDX(k, j, EKF_NUM_NAV_STATES)];
+            }
+        }
+    }
+
+    // FS2 = Fn*Snb + Fb*Sb
+    for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    {
+        float *row = &STemp[(i) * EKF_NUM_ERR_STATES];
+        
+        int aStart = rowPtrFn[i];
+        int aEnd = aStart + rowLenFn[i];
+        for (int a = aStart; a < aEnd; a++)
+        {
+            int k = Fn_col[a];
+            float Fik = Fn[a];
+
+            for (size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
+            {
+                row[j + EKF_NUM_NAV_STATES] += Fik * Snb[IDX(k, j, EKF_NUM_BIAS_STATES)];
+            }
+        }
+    }
+    for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    {
+        float *row = &STemp[(i + EKF_FB_ROW_OFFSET) * EKF_NUM_ERR_STATES];
+
+        int aStart = rowPtrFb[i];
+        int aEnd = rowPtrFb[i] + rowLenFb[i];
+        for (int a = aStart; a < aEnd; a++)
+        {
+            int k = Fb_col[a];
+            float Fik = Fb[a];
+
+            for (size_t j = k; j < EKF_NUM_BIAS_STATES; j++)
+            {
+                row[j + EKF_NUM_NAV_STATES] += Fik * Sb[IDX(k, j, EKF_NUM_BIAS_STATES)];
+            }
+        }
+    }
+
+    // FS3 = 0;
+
+    // FS4 = Sb
+    for(size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
+    {
+        float *row = &STemp[(i + EKF_NUM_NAV_STATES) * EKF_NUM_ERR_STATES];
+
+        for(size_t j = i; j < EKF_NUM_BIAS_STATES; j++)
+        {
+            row[j + EKF_NUM_NAV_STATES] = Sb[IDX(i,j,EKF_NUM_BIAS_STATES)];
+        }
+    }
+
+    // adding Q12
+    for(size_t i = 0; i < Q12_NUM_NON_ZERO_ELEMENTS; i++)
+    {
+        size_t row = Q12rowIdx[i];
+        size_t col = Q12colIdx[i];
+        STemp[IDX(row + EKF_NUM_ERR_STATES, col, EKF_NUM_ERR_STATES)] = Q12[i];
+    }
+
+    // DEBUG
+    printf("STemp:\n");
+    for(size_t i = 0; i < 2*EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = 0; j < EKF_NUM_ERR_STATES; j++)
+        {
+            printf("%f ", STemp[IDX(i,j, EKF_NUM_ERR_STATES)]);
+        }
+        printf("\n");
+    }
+
+    mat_op_err_enum merr = qr_givens(STemp, 2*EKF_NUM_ERR_STATES, EKF_NUM_ERR_STATES);
+
+
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            SNew[IDX(i,j,EKF_NUM_ERR_STATES)] += STemp[IDX(i,j,EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    return EKF_OK;
+
+}
+
+
+
