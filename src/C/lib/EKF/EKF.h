@@ -107,8 +107,15 @@
 #define T0 288.15f
 #define ALT_ASL 122.0f
 
+// SR EKF
 #define Q_NUM_NON_ZERO_ELEMENTS 22U
-#define Q12_NUM_NON_ZERO_ELEMENTS 11U
+#define Q12_NUM_NON_ZERO_ELEMENTS 31U
+
+#define EKF_SR_NUM_POSSIBLE_MEASUREMENTS 3U
+#define EKF_SR_GPS_MEAS_DIM 3U // this time, we split the gps measurement into position and velocity
+#define EKF_SR_MAG_MEAS_DIM 3U
+#define EKF_SR_BARO_MEAS_DIM 1U
+#define EKF_SR_MAX_MEAS_DIM EKF_SR_GPS_MEAS_DIM
 
 
 // enum definitions
@@ -151,6 +158,29 @@ typedef struct  // for storing like terms in jacobian and state prop functions t
 } EKF_AttitudeCache;
 
 
+// SR EKF
+typedef enum
+{
+    EKF_SR_OK_NO_MEAS = -1,
+    EKF_SR_MEAS_GPS_P = 0,
+    EKF_SR_MEAS_GPS_V = 1,
+    EKF_SR_MEAS_MAG = 2,
+    EKF_SR_MEAS_BARO = 3,
+    
+} EKF_measurement_type_SR;
+
+// struct definitions
+typedef struct
+{
+    float y[EKF_SR_MAX_MEAS_DIM];              // value vector of measurement
+    EKF_measurement_type_SR measurementType;   // measurement type
+    size_t dim;                             // dimension of y (how many elements aren't padding)
+    bool measurementAvailable;
+    float R[EKF_SR_MAX_MEAS_DIM * EKF_SR_MAX_MEAS_DIM];
+
+} EKF_measurement_SR;
+
+
 
 // FUNCTIONS
 
@@ -185,4 +215,10 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
                                 const float *IMUMeasurements, 
                                 float *x_hatNew, 
                                 float *SNew);
+
+EKF_status_enum EKF_innovateSR(const float *x_hat0, 
+                               const float *S0,
+                               const EKF_measurement_SR *singleMeasurement,
+                               float *x_hatNew, 
+                               float *SNew);
 #endif

@@ -304,7 +304,27 @@ static inline void EKF_get_mag_jacobian(const float *x_hat0,
                                         float *Hmag);                                 
 
 
+// SR EKF
+static inline EKF_status_enum EKF_SR_update_GPS_P(const float *x_hat0,
+                                                  const float *r,
+                                                  const float *R_GPS_P,
+                                                  const float *S0,
+                                                  float *x_hatNew,
+                                                  float *SNew);
+                                        
+static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
+                                                  const float *r,
+                                                  const float *R_GPS_P,
+                                                  const float *S0,
+                                                  float *x_hatNew,
+                                                  float *SNew);                                            
 
+static inline void update_states_SR(const float *x_hat0,
+                                    const float *r,
+                                    const float *B,
+                                    float *x_hatNew,
+                                    const size_t measDim,
+                                    const size_t Bdim);
 
                                         
 // General wrapper of EKF
@@ -1379,6 +1399,7 @@ static inline void EKF_get_mag_jacobian(const float *x_hat0,
 
 
 /* SR EKF STUFF */
+// SR EKF propagation function
 EKF_status_enum EKF_propagateSR(const float *x_hat0, 
                                 const float *S0, 
                                 const float *IMUMeasurements, 
@@ -1525,5 +1546,269 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
 }
 
+// SR EKF innovation function
+EKF_status_enum EKF_innovateSR(const float *x_hat0, 
+                               const float *S0,
+                               const EKF_measurement_SR *singleMeasurement,
+                               float *x_hatNew, 
+                               float *SNew)
+{
+    mat_op_err_enum merr;
+
+    // unpack measurements into y
+    float y[EKF_SR_MAX_MEAS_DIM] = {0};
+    size_t dimY = singleMeasurement->dim;
+    for(size_t i = 0; i < dimY; i++)
+        y[i] = singleMeasurement->y[i];
 
 
+    // get model measurements
+    float y_hat[EKF_SR_MAX_MEAS_DIM] = {0};
+    EKF_AttitudeCache attitudeTermCache;
+    if(singleMeasurement->measurementType == EKF_MEAS_MAG)
+    {
+        EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache); // avoid calculating cache if its not a mag update
+    }
+    EKF_get_model_measurements(x_hat0, singleMeasurement, &attitudeTermCache, y_hat);
+
+
+    // get residual
+    float r[EKF_MAX_MEAS_DIM] = {0};
+    for(size_t i = 0; i < dimY; i++)
+        r[i] = y[i] - y_hat[i];
+    
+    
+    switch(singleMeasurement->measurementType)
+    {
+        case(EKF_MEAS_GPS_P):
+        {
+            EKF_status_enum EKFStatus = EKF_SR_update_GPS_P(x_hat0, r, singleMeasurement->R, S0, x_hatNew, SNew);
+            return EKFStatus;
+        }
+
+        case(EKF_MEAS_GPS_V):
+        {
+            EKF_status_enum EKFStatus = EKF_SR_update_GPS_V(x_hat0, r, S0, x_hatNew, SNew);
+            return EKFStatus;
+        }
+
+        case(EKF_MEAS_MAG):
+        {
+            EKF_status_enum EKFStatus = EKF_update_mag_SR(x_hat0, r, S0, &attitudeTermCache, x_hatNew, SNew);
+            return EKFStatus;
+        }
+
+        case(EKF_MEAS_BARO):
+        {
+            EKF_status_enum EKFStatus = EKF_update_baro_SR(x_hat0, r, S0, x_hatNew, SNew);
+            return EKFStatus;
+        }
+
+        default:
+            return EKF_ERR_DEFAULT_IN_INNOVATION;
+    }
+
+}
+
+
+static inline EKF_status_enum EKF_SR_update_GPS_P(const float *x_hat0,
+                                                  const float *r,
+                                                  const float *R_GPS_P,
+                                                  const float *S0,
+                                                  float *x_hatNew,
+                                                  float *SNew)
+{
+
+    // Stacked matrix B
+    const size_t Bdim = (EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES); 
+    float B[Bdim] = {0};
+
+    float rootR[EKF_SR_GPS_MEAS_DIM * EKF_SR_GPS_MEAS_DIM];
+    mat_op_err_enum merr = choleskyUpper(R_GPS_P, rootR, EKF_SR_GPS_MEAS_DIM);
+    if(merr != MATH_ERR_OK)
+        return EKF_ERR_CHOL_FAILED;
+
+    // forms rootR block
+    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM; i++)
+    {
+        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM; j++)
+        {
+            B[IDX(i, j, Bdim)] = rootR[IDX(i, j, EKF_SR_GPS_MEAS_DIM)];
+        }
+    }
+
+    // forms rootP * H'  block
+    // H' is [eye; 0] so product is S0(:, 1:3).
+    // Because S0 is upper triangular, we just need to paste S0(1:3, 1:3)
+    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM; i++)
+    {
+        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM; j++)
+        {
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    // forms rootP block
+    // we just paste the upper triangle rootP
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    // this gives the matrix
+    // [rootY rootY*K'; 
+    //    0   rootPnew (SNew)]
+    mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+
+    update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_GPS_MEAS_DIM, Bdim);
+
+    // we extract rootPnew (SNew)
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            SNew[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)];
+        }
+    }
+
+
+    return EKF_OK;
+}
+
+
+static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
+                                                  const float *r,
+                                                  const float *R_GPS_V,
+                                                  const float *S0,
+                                                  float *x_hatNew,
+                                                  float *SNew)
+{
+
+    // Stacked matrix B
+    const size_t Bdim = (EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES);
+    float B[Bdim] = {0};
+
+    float rootR[EKF_SR_GPS_MEAS_DIM * EKF_SR_GPS_MEAS_DIM];
+    mat_op_err_enum merr = choleskyUpper(R_GPS_V, rootR, EKF_SR_GPS_MEAS_DIM);
+    if(merr != MATH_ERR_OK)
+        return EKF_ERR_CHOL_FAILED;
+
+    // forms rootR block
+    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM; i++)
+    {
+        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM; j++)
+        {
+            B[IDX(i, j, Bdim)] = rootR[IDX(i, j, EKF_SR_GPS_MEAS_DIM)];
+        }
+    }
+
+    // forms rootP * H'  block
+    // H' is [0;eye; 0] so product is S0(:, 4:6).
+    // Because S0 is upper triangular, we just need to paste S0(1:6, 4:6)
+    for(size_t i = 0; i < 2*EKF_SR_GPS_MEAS_DIM; i++)
+    {
+        for(size_t j = 0; j < EKF_SR_GPS_MEAS_DIM; j++)
+        {
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j, Bdim)] = S0[IDX(i, j + EKF_SR_GPS_MEAS_DIM, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    // forms rootP block
+    // we just paste the upper triangle rootP
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    // this gives the matrix
+    // [rootY rootY*K'; 
+    //    0   rootPnew (SNew)]
+    mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+
+    update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_GPS_MEAS_DIM, Bdim);
+
+    // we extract rootPnew (SNew)
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            SNew[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)];
+        }
+    }
+
+
+    return EKF_OK;
+}                                                  
+
+static inline void update_states_SR(const float *x_hat0,
+                                    const float *r,
+                                    const float *B,
+                                    float *x_hatNew,
+                                    const size_t measDim,
+                                    const size_t Bdim)
+{
+    // B has the structure:
+    // [rootY rootY*K'; 
+    //   0   rootPnew (SNew)]
+    // first we solve rootY' * w = r
+    // rootY' is lower triangular
+    float w[measDim];
+    for(size_t i = 0; i < measDim; i++)
+    {   
+        float sum = r[i];
+        for(size_t j = 0; j < i; j++)
+        {
+            sum -= B[IDX(j, i, Bdim)] * w[j];
+        }
+        w[i] = sum / B[IDX(i, i, Bdim)];
+    }
+
+    // then we get the state update by computing K*rootY' * w
+    float deltaX[EKF_NUM_ERR_STATES];
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        float sum = 0.0f;
+        for(size_t j = 0; j < measDim; j++)
+        {
+            sum += B[IDX(j, i + measDim, Bdim)] * w[j];
+        }
+        deltaX[i] = sum;
+    }
+
+    // update pos and vel
+    for(size_t i = EKF_POS_X; i < EKF_VEL_Z + 1; i++)
+        x_hatNew[i] = x_hat0[i] + deltaX[i];
+    
+    
+    // update quaternion
+    float qOld[4];
+    for(size_t i = 0; i < 4; i++)
+        qOld[i] = x_hat0[i + EKF_Q_0];
+    
+    float qInnov[4];
+    qInnov[0] = 1.0f;
+    for(size_t i = 1; i < 4; i++)
+        qInnov[i] = 0.5f * deltaX[i+5];     // err quat (6:8)
+    
+    float qNew[4];
+    mat_op_err_enum merr = quat_mul(qOld, qInnov, qNew);
+
+    for(size_t i = 0; i < 4; i++)
+        x_hatNew[i + EKF_Q_0] = qNew[i];
+    
+    
+    // update biases
+    for(size_t i = EKF_BA_X; i < EKF_NUM_NOM_STATES; i++)
+        x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
+    
+    return;
+
+
+
+}
