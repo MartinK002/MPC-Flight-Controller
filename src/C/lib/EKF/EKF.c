@@ -244,6 +244,7 @@ const uint8_t rowLenHmag[3] = {
         3, 3, 3
 };
 
+
 /* Statics */
 static inline void EKF_get_sys_jacobian(const float *x_hat0,
                                         const float *IMUMeasurements,
@@ -1377,19 +1378,15 @@ static inline void EKF_get_mag_jacobian(const float *x_hat0,
     float magroty = magx*r12 + magy*r22 + magz*r32;
     float magrotz = magx*r13 + magy*r23 + magz*r33;
 
-    float HmagBuff[EKF_HMAG_NON_ZERO_ELEMENTS] = {
-                                                    -magrotz,
-                                                     magroty,
-                                                     1,
-                                                     magrotz,
-                                                    -magrotx,
-                                                     1,
-                                                    -magroty,
-                                                     magrotx,
-                                                     1
-                                                 };
-    memcpy(Hmag, HmagBuff, sizeof(HmagBuff));
-
+    Hmag[0] = -magrotz;
+    Hmag[1] =  magroty;
+    Hmag[2] =  1.0f;
+    Hmag[3] =  magrotz;
+    Hmag[4] = -magrotx;
+    Hmag[5] =  1.0f;
+    Hmag[6] = -magroty;
+    Hmag[7] =  magrotx;
+    Hmag[8] =  1.0f;
     return;
 }
 
@@ -1426,32 +1423,32 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
     EKF_get_sys_jacobian(x_hat0, IMUMeasurements, &attitudeTermCache, Fn, Fb);
 
 
-    float Sn[EKF_NUM_NAV_STATES * EKF_NUM_NAV_STATES] = {0};
-    for(size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
-    {
-        for(size_t j = i; j < EKF_NUM_NAV_STATES; j++)
-        {
-            Sn[IDX(i,j,EKF_NUM_NAV_STATES)] += S0[IDX(i,j,EKF_NUM_ERR_STATES)];
-        }
-    }
+    // float Sn[EKF_NUM_NAV_STATES * EKF_NUM_NAV_STATES] = {0};
+    // for(size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    // {
+    //     for(size_t j = i; j < EKF_NUM_NAV_STATES; j++)
+    //     {
+    //         Sn[IDX(i,j,EKF_NUM_NAV_STATES)] += S0[IDX(i,j,EKF_NUM_ERR_STATES)];
+    //     }
+    // }
 
-    float Snb[EKF_NUM_NAV_STATES * EKF_NUM_BIAS_STATES] = {0};
-    for(size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
-    {
-        for(size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
-        {
-            Snb[IDX(i,j, EKF_NUM_BIAS_STATES)] += S0[IDX(i,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
-        }
-    }
+    // float Snb[EKF_NUM_NAV_STATES * EKF_NUM_BIAS_STATES] = {0};
+    // for(size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    // {
+    //     for(size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
+    //     {
+    //         Snb[IDX(i,j, EKF_NUM_BIAS_STATES)] += S0[IDX(i,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+    //     }
+    // }
 
-    float Sb[EKF_NUM_BIAS_STATES * EKF_NUM_BIAS_STATES] = {0};
-    for(size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
-    {
-        for(size_t j = i; j < EKF_NUM_BIAS_STATES; j++)
-        {
-            Sb[IDX(i, j, EKF_NUM_BIAS_STATES)] += S0[IDX(i + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
-        }
-    }
+    // float Sb[EKF_NUM_BIAS_STATES * EKF_NUM_BIAS_STATES] = {0};
+    // for(size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
+    // {
+    //     for(size_t j = i; j < EKF_NUM_BIAS_STATES; j++)
+    //     {
+    //         Sb[IDX(i, j, EKF_NUM_BIAS_STATES)] += S0[IDX(i + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+    //     }
+    // }
 
     float STemp[2*EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
 
@@ -1469,7 +1466,8 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
             for (size_t j = k; j < EKF_NUM_NAV_STATES; j++)
             {
-                row[j] += Fik * Sn[IDX(k, j, EKF_NUM_NAV_STATES)];
+                //row[j] += Fik * Sn[IDX(k, j, EKF_NUM_NAV_STATES)];
+                row[j] = Fik * S0[IDX(k,j,EKF_NUM_ERR_STATES)];
             }
         }
     }
@@ -1488,7 +1486,8 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
             for (size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
             {
-                row[j + EKF_NUM_NAV_STATES] += Fik * Snb[IDX(k, j, EKF_NUM_BIAS_STATES)];
+                //row[j + EKF_NUM_NAV_STATES] += Fik * Snb[IDX(k, j, EKF_NUM_BIAS_STATES)];
+                row[j + EKF_NUM_NAV_STATES] = Fik * S0[IDX(k,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
             }
         }
     }
@@ -1505,7 +1504,8 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
             for (size_t j = k; j < EKF_NUM_BIAS_STATES; j++)
             {
-                row[j + EKF_NUM_NAV_STATES] += Fik * Sb[IDX(k, j, EKF_NUM_BIAS_STATES)];
+                //row[j + EKF_NUM_NAV_STATES] += Fik * Sb[IDX(k, j, EKF_NUM_BIAS_STATES)];
+                row[j + EKF_NUM_NAV_STATES] += Fik * S0[IDX(k + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
             }
         }
     }
@@ -1519,7 +1519,8 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
         for(size_t j = i; j < EKF_NUM_BIAS_STATES; j++)
         {
-            row[j + EKF_NUM_NAV_STATES] = Sb[IDX(i,j,EKF_NUM_BIAS_STATES)];
+            //row[j + EKF_NUM_NAV_STATES] = Sb[IDX(i,j,EKF_NUM_BIAS_STATES)];
+            row[j + EKF_NUM_NAV_STATES] = S0[IDX(i + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
         }
     }
 
@@ -1532,13 +1533,20 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
     }
 
 
-    mat_op_err_enum merr = qr_givens(STemp, 2*EKF_NUM_ERR_STATES, EKF_NUM_ERR_STATES);
+    //mat_op_err_enum merr = qr_givens(STemp, 2*EKF_NUM_ERR_STATES, EKF_NUM_ERR_STATES);
+    qr_givens_sparse(STemp, 
+                     2*EKF_NUM_ERR_STATES, 
+                     EKF_NUM_ERR_STATES, 
+                     EKF_NUM_ERR_STATES, 
+                     2*EKF_NUM_ERR_STATES-1,
+                     0,
+                     EKF_NUM_ERR_STATES-1);
     
     for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
         {
-            SNew[IDX(i,j,EKF_NUM_ERR_STATES)] += STemp[IDX(i,j,EKF_NUM_ERR_STATES)];
+            SNew[IDX(i,j,EKF_NUM_ERR_STATES)] = STemp[IDX(i,j,EKF_NUM_ERR_STATES)];
         }
     }
 
@@ -1620,8 +1628,10 @@ static inline EKF_status_enum EKF_SR_update_GPS_P(const float *x_hat0,
 {
 
     // Stacked matrix B
-    const size_t Bdim = (EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES); 
-    float B[Bdim] = {0};
+    
+    enum { BDIM_GPS_P = EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES };
+    const size_t Bdim = BDIM_GPS_P; 
+    float B[BDIM_GPS_P*BDIM_GPS_P] = {0};
 
     float rootR[EKF_SR_GPS_MEAS_DIM * EKF_SR_GPS_MEAS_DIM];
     mat_op_err_enum merr = choleskyUpper(R_GPS_P, rootR, EKF_SR_GPS_MEAS_DIM);
@@ -1661,7 +1671,7 @@ static inline EKF_status_enum EKF_SR_update_GPS_P(const float *x_hat0,
     // this gives the matrix
     // [rootY rootY*K'; 
     //    0   rootPnew (SNew)]
-    mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+    qr_givens_sparse(B, Bdim, Bdim, EKF_SR_GPS_MEAS_DIM, 2*EKF_SR_GPS_MEAS_DIM - 1, 0, EKF_SR_GPS_MEAS_DIM - 1);
 
     update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_GPS_MEAS_DIM, Bdim);
 
@@ -1688,8 +1698,9 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
 {
 
     // Stacked matrix B
-    const size_t Bdim = (EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES);
-    float B[Bdim] = {0};
+    enum { BDIM_GPS_V = EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES };
+    const size_t Bdim = BDIM_GPS_V;
+    float B[BDIM_GPS_V*BDIM_GPS_V] = {0};
 
     float rootR[EKF_SR_GPS_MEAS_DIM * EKF_SR_GPS_MEAS_DIM];
     mat_op_err_enum merr = choleskyUpper(R_GPS_V, rootR, EKF_SR_GPS_MEAS_DIM);
@@ -1729,7 +1740,8 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
     // this gives the matrix
     // [rootY rootY*K'; 
     //    0   rootPnew (SNew)]
-    mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+    //mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+    qr_givens_sparse(B, Bdim, Bdim, EKF_SR_GPS_MEAS_DIM, 3*EKF_SR_GPS_MEAS_DIM - 1, 0, EKF_SR_GPS_MEAS_DIM - 1);
 
     update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_GPS_MEAS_DIM, Bdim);
 
@@ -1744,6 +1756,78 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
 
 
     return EKF_OK;
+}
+
+
+static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
+                                                const float *r,
+                                                const EKF_AttitudeCache *AttitudeCache,
+                                                const float *R_mag,
+                                                const float *S0,
+                                                float *x_hatNew,
+                                                float *SNew)
+{
+    // Stacked matrix B = 
+    // [rootR        0;
+    //  rootP*H'   rootP]
+    enum { BDIM_MAG = EKF_SR_MAG_MEAS_DIM + EKF_NUM_ERR_STATES };
+    const size_t Bdim = BDIM_MAG;
+    float B[BDIM_MAG*BDIM_MAG] = {0};
+
+    // R_mag is diagonal so we do cholesky in place
+    // forms rootR block
+    for(size_t i = 0; i < EKF_SR_MAG_MEAS_DIM; i++)
+    {
+        B[IDX(i, i, Bdim)] = sqrtf(R_mag[i]);
+    }
+
+    // forms rootP*H_mag' block
+    float Hmag[EKF_HMAG_NON_ZERO_ELEMENTS];
+    EKF_get_mag_jacobian(x_hat0, AttitudeCache, Hmag);
+
+    for (size_t j = 0; j < EKF_SR_MAG_MEAS_DIM; j++)
+    {
+        int aStart = rowPtrHmag[j];
+        int aEnd = aStart + rowLenHmag[j];
+        for (int a = aStart; a < aEnd; a++)
+        {
+            int k = Hmag_col[a];
+            float Hmag_val = Hmag[a];
+            for (size_t i = 0; i <= (size_t)k; i++)
+            {
+                B[IDX(i + EKF_SR_MAG_MEAS_DIM, j, Bdim)] += S0[IDX(i, k, EKF_NUM_ERR_STATES)] * Hmag_val;
+            }
+        }
+    }
+
+    // forms rootP (S0) block
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            B[IDX(i + EKF_SR_MAG_MEAS_DIM, j + EKF_SR_MAG_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    // this gives the matrix
+    // [rootY rootY*K'; 
+    //    0   rootPnew (SNew)]
+    //mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+    qr_givens_sparse(B, Bdim, Bdim, EKF_SR_MAG_MEAS_DIM, Bdim-1, 0, EKF_SR_MAG_MEAS_DIM - 1);
+
+    update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_MAG_MEAS_DIM, Bdim);
+
+    // we extract rootPnew (SNew)
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            SNew[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_MAG_MEAS_DIM, j + EKF_SR_MAG_MEAS_DIM, Bdim)];
+        }
+    }
+
+    return EKF_OK;
+
 }                                                  
 
 static inline void update_states_SR(const float *x_hat0,
@@ -1799,6 +1883,8 @@ static inline void update_states_SR(const float *x_hat0,
     float qNew[4];
     mat_op_err_enum merr = quat_mul(qOld, qInnov, qNew);
 
+    (void)merr;
+
     for(size_t i = 0; i < 4; i++)
         x_hatNew[i + EKF_Q_0] = qNew[i];
     
@@ -1811,4 +1897,40 @@ static inline void update_states_SR(const float *x_hat0,
 
 
 
+}
+
+// nz_rows and nz_cols are the row and column indices of the nonzero
+static inline void qr_givens_sparse(float *B,
+                                    const size_t Brows,
+                                    const size_t Bcols,
+                                    const size_t nz_row_start,
+                                    const size_t nz_row_end,
+                                    const size_t nz_col_start,
+                                    const size_t nz_col_end)
+{
+    for (size_t j = nz_col_start; j <= nz_col_end; j++)
+    {
+        size_t r_pivot = j;
+        for (size_t r_target = nz_row_end; r_target >= nz_row_start; r_target--)
+        {
+            float a = B[IDX(r_pivot,  j, Bcols)];
+            float b = B[IDX(r_target, j, Bcols)];
+            if (fabsf(b) < 1e-7f * fabsf(a) || (fabsf(a) < 1e-12f && fabsf(b) < 1e-12f))
+                continue;
+            float r = sqrtf(a*a + b*b);
+            float oneOverR = 1.0f / r;
+            float c =  a * oneOverR;
+            float s = -b * oneOverR;
+            for (size_t k = j; k < Bcols; k++)
+            {
+                float t1 = B[IDX(r_pivot,  k, Bcols)];
+                float t2 = B[IDX(r_target, k, Bcols)];
+                B[IDX(r_pivot,  k, Bcols)] =  c * t1 - s * t2;
+                B[IDX(r_target, k, Bcols)] =  s * t1 + c * t2;
+            }
+        }
+        if (B[IDX(j, j, Bcols)] < 0.0f)
+            for (size_t k = j; k < Bcols; k++)
+                B[IDX(j, k, Bcols)] = -B[IDX(j, k, Bcols)];
+    }
 }
