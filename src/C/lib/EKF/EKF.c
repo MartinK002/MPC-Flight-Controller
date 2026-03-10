@@ -1467,7 +1467,7 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
             for (size_t j = k; j < EKF_NUM_NAV_STATES; j++)
             {
                 //row[j] += Fik * Sn[IDX(k, j, EKF_NUM_NAV_STATES)];
-                row[j] = Fik * S0[IDX(k,j,EKF_NUM_ERR_STATES)];
+                row[j] += Fik * S0[IDX(k,j,EKF_NUM_ERR_STATES)];
             }
         }
     }
@@ -1487,7 +1487,7 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
             for (size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
             {
                 //row[j + EKF_NUM_NAV_STATES] += Fik * Snb[IDX(k, j, EKF_NUM_BIAS_STATES)];
-                row[j + EKF_NUM_NAV_STATES] = Fik * S0[IDX(k,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+                row[j + EKF_NUM_NAV_STATES] += Fik * S0[IDX(k,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
             }
         }
     }
