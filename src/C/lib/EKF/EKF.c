@@ -318,7 +318,22 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
                                                   const float *R_GPS_P,
                                                   const float *S0,
                                                   float *x_hatNew,
-                                                  float *SNew);                                            
+                                                  float *SNew);
+
+static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
+                                                const float *S0,
+                                                const float *r,
+                                                const EKF_AttitudeCache *AttitudeCache,
+                                                const float *R_mag,
+                                                float *x_hatNew,
+                                                float *SNew);
+                                                  
+static inline EKF_status_enum EKF_update_baro_SR(const float *x_hat0,
+                                                 const float *S0,
+                                                 const float *r,
+                                                 const float *R_baro,
+                                                 float *x_hatNew,
+                                                 float *SNew);                                                  
 
 static inline void update_states_SR(const float *x_hat0,
                                     const float *r,
@@ -326,6 +341,14 @@ static inline void update_states_SR(const float *x_hat0,
                                     float *x_hatNew,
                                     const size_t measDim,
                                     const size_t Bdim);
+
+static inline void qr_givens_sparse(float *B,
+                                    const size_t Brows,
+                                    const size_t Bcols,
+                                    const size_t nz_row_start,
+                                    const size_t nz_row_end,
+                                    const size_t nz_col_start,
+                                    const size_t nz_col_end);                                    
 
                                         
 // General wrapper of EKF
@@ -1396,6 +1419,54 @@ static inline void EKF_get_mag_jacobian(const float *x_hat0,
 
 
 /* SR EKF STUFF */
+
+// general wrapper
+EKF_status_enum EKF_wrapper_SR(const bool initialize,
+                               const float *x_hat_init,
+                               const float *S_init,
+                               const float *IMUMeasurements,
+                               const EKF_measurement_SR *measurements,
+                               const size_t numMeasurements,
+                               float *x_hatNew,
+                               float *SNew)
+{
+    // Initialize covariance and state vector
+    static float S0[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES];
+    static float x_hat0[EKF_NUM_NOM_STATES];
+
+    if(initialize)
+    {
+        memcpy(x_hat0, x_hat_init, sizeof(x_hat0));
+        memcpy(S0, S_init, sizeof(S0));
+    }
+
+
+    // do prior estimation and return error if error present
+    EKF_status_enum EKFStatusPrior, EKFStatusPosterior;
+    EKFStatusPrior = EKF_propagateSR(x_hat0, S0, IMUMeasurements, x_hatNew, SNew);
+    if(EKFStatusPrior != EKF_OK)
+        return EKFStatusPrior;
+    
+    memcpy(x_hat0, x_hatNew, sizeof(x_hat0));
+    memcpy(S0, SNew, sizeof(S0));
+
+    // if measurements are available do posterior update for all measurements sequentially
+    if(numMeasurements > 0)
+    {
+        for(size_t i = 0; i < numMeasurements; i++)
+        {
+            const EKF_measurement_SR *singleMeasurement = &measurements[i];
+            EKFStatusPosterior = EKF_innovateSR(x_hat0, S0, singleMeasurement, x_hatNew, SNew);
+            if(EKFStatusPosterior != EKF_OK)
+                return EKFStatusPosterior;
+            memcpy(x_hat0, x_hatNew, sizeof(x_hat0));
+            memcpy(S0, SNew, sizeof(S0));
+        }
+    }
+
+    return EKF_OK;
+}
+
 // SR EKF propagation function
 EKF_status_enum EKF_propagateSR(const float *x_hat0, 
                                 const float *S0, 
@@ -1561,7 +1632,6 @@ EKF_status_enum EKF_innovateSR(const float *x_hat0,
                                float *x_hatNew, 
                                float *SNew)
 {
-    mat_op_err_enum merr;
 
     // unpack measurements into y
     float y[EKF_SR_MAX_MEAS_DIM] = {0};
@@ -1573,7 +1643,7 @@ EKF_status_enum EKF_innovateSR(const float *x_hat0,
     // get model measurements
     float y_hat[EKF_SR_MAX_MEAS_DIM] = {0};
     EKF_AttitudeCache attitudeTermCache;
-    if(singleMeasurement->measurementType == EKF_MEAS_MAG)
+    if(singleMeasurement->measurementType == EKF_SR_MEAS_MAG)
     {
         EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache); // avoid calculating cache if its not a mag update
     }
@@ -1581,34 +1651,34 @@ EKF_status_enum EKF_innovateSR(const float *x_hat0,
 
 
     // get residual
-    float r[EKF_MAX_MEAS_DIM] = {0};
+    float r[EKF_SR_MAX_MEAS_DIM] = {0};
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
     
     
     switch(singleMeasurement->measurementType)
     {
-        case(EKF_MEAS_GPS_P):
+        case(EKF_SR_MEAS_GPS_P):
         {
-            EKF_status_enum EKFStatus = EKF_SR_update_GPS_P(x_hat0, r, singleMeasurement->R, S0, x_hatNew, SNew);
+            EKF_status_enum EKFStatus = EKF_SR_update_GPS_P(x_hat0, S0, r, singleMeasurement->R, x_hatNew, SNew);
             return EKFStatus;
         }
 
-        case(EKF_MEAS_GPS_V):
+        case(EKF_SR_MEAS_GPS_V):
         {
-            EKF_status_enum EKFStatus = EKF_SR_update_GPS_V(x_hat0, r, S0, x_hatNew, SNew);
+            EKF_status_enum EKFStatus = EKF_SR_update_GPS_V(x_hat0, S0, r, singleMeasurement->R, x_hatNew, SNew);
             return EKFStatus;
         }
 
-        case(EKF_MEAS_MAG):
+        case(EKF_SR_MEAS_MAG):
         {
-            EKF_status_enum EKFStatus = EKF_update_mag_SR(x_hat0, r, S0, &attitudeTermCache, x_hatNew, SNew);
+            EKF_status_enum EKFStatus = EKF_SR_update_mag(x_hat0, S0, r, &attitudeTermCache, singleMeasurement->R, x_hatNew, SNew);
             return EKFStatus;
         }
 
-        case(EKF_MEAS_BARO):
+        case(EKF_SR_MEAS_BARO):
         {
-            EKF_status_enum EKFStatus = EKF_update_baro_SR(x_hat0, r, S0, x_hatNew, SNew);
+            EKF_status_enum EKFStatus = EKF_update_baro_SR(x_hat0, S0, r, singleMeasurement->R, x_hatNew, SNew);
             return EKFStatus;
         }
 
@@ -1620,9 +1690,9 @@ EKF_status_enum EKF_innovateSR(const float *x_hat0,
 
 
 static inline EKF_status_enum EKF_SR_update_GPS_P(const float *x_hat0,
+                                                  const float *S0,
                                                   const float *r,
                                                   const float *R_GPS_P,
-                                                  const float *S0,
                                                   float *x_hatNew,
                                                   float *SNew)
 {
@@ -1690,9 +1760,9 @@ static inline EKF_status_enum EKF_SR_update_GPS_P(const float *x_hat0,
 
 
 static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
+                                                  const float *S0,
                                                   const float *r,
                                                   const float *R_GPS_V,
-                                                  const float *S0,
                                                   float *x_hatNew,
                                                   float *SNew)
 {
@@ -1760,10 +1830,10 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *x_hat0,
 
 
 static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
+                                                const float *S0,
                                                 const float *r,
                                                 const EKF_AttitudeCache *AttitudeCache,
                                                 const float *R_mag,
-                                                const float *S0,
                                                 float *x_hatNew,
                                                 float *SNew)
 {
@@ -1828,7 +1898,84 @@ static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
 
     return EKF_OK;
 
-}                                                  
+}
+
+
+static inline EKF_status_enum EKF_update_baro_SR(const float *x_hat0,
+                                                 const float *S0,
+                                                 const float *r,
+                                                 const float *R_baro,
+                                                 float *x_hatNew,
+                                                 float *SNew)
+{
+
+    // Stacked matrix B = 
+    // [rootR        0;
+    //  rootP*H'   rootP]
+    enum { BDIM_BARO = EKF_SR_BARO_MEAS_DIM + EKF_NUM_ERR_STATES };
+    const size_t Bdim = BDIM_BARO;
+    float B[BDIM_BARO*BDIM_BARO] = {0};
+
+    // R_baro is diagonal so we do cholesky in place
+    // forms rootR block
+    for(size_t i = 0; i < EKF_SR_BARO_MEAS_DIM; i++)
+    {
+        B[IDX(i, i, Bdim)] = sqrtf(R_baro[i]);
+    }
+
+    // forms rootP*H_baro' block;
+    // H_baro = [zeros(1,2), h_baro, zeros(1, 15), 1] so matmul follows specific structure and is scheduled
+    // we get non-trivial element in H_baro (h_baro)
+    float h = -x_hat0[EKF_POS_Z]; // relative height above ground
+    float c1 = TEMP_LAPSE/T0;
+    float c2 = ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE);
+    float h_baro = PRESS_ASL * c1 * c2 * powf((1.0f - c1*(h+ALT_ASL)), (c2 - 1.0f));
+
+    // first 3 elements in this block are non trivial
+    B[IDX(EKF_SR_BARO_MEAS_DIM, 0, Bdim)] = S0[IDX(0, EKF_NUM_ERR_STATES - 1, EKF_NUM_ERR_STATES)] +
+                                            S0[IDX(0, 2, EKF_NUM_ERR_STATES)] * h_baro;
+
+    B[IDX(EKF_SR_BARO_MEAS_DIM+1, 0, Bdim)] = S0[IDX(1, EKF_NUM_ERR_STATES - 1, EKF_NUM_ERR_STATES)] +
+                                              S0[IDX(1, 2, EKF_NUM_ERR_STATES)] * h_baro;
+
+    B[IDX(EKF_SR_BARO_MEAS_DIM+2, 0, Bdim)] = S0[IDX(2, EKF_NUM_ERR_STATES - 1, EKF_NUM_ERR_STATES)] +
+                                              S0[IDX(2, 2, EKF_NUM_ERR_STATES)] * h_baro;
+
+    // rest is assignment
+    for (size_t i = EKF_SR_BARO_MEAS_DIM + 3; i < Bdim; i++)
+    {
+        B[IDX(i, 0, Bdim)] = S0[IDX(i-EKF_SR_BARO_MEAS_DIM, EKF_NUM_ERR_STATES-EKF_SR_BARO_MEAS_DIM, EKF_NUM_ERR_STATES)];
+    }
+
+    // forms rootP (S0) block
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            B[IDX(i + EKF_SR_BARO_MEAS_DIM, j + EKF_SR_BARO_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+    // this gives the matrix
+    // [rootY rootY*K'; 
+    //    0   rootPnew (SNew)]
+    //mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
+    qr_givens_sparse(B, Bdim, Bdim, EKF_SR_BARO_MEAS_DIM, Bdim-1, 0, 0);
+
+    update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_BARO_MEAS_DIM, Bdim);
+
+    // we extract rootPnew (SNew)
+    for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
+    {
+        for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
+        {
+            SNew[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_BARO_MEAS_DIM, j + EKF_SR_BARO_MEAS_DIM, Bdim)];
+        }
+    }
+
+    return EKF_OK;
+
+}
 
 static inline void update_states_SR(const float *x_hat0,
                                     const float *r,
@@ -1911,7 +2058,7 @@ static inline void qr_givens_sparse(float *B,
     for (size_t j = nz_col_start; j <= nz_col_end; j++)
     {
         size_t r_pivot = j;
-        for (size_t r_target = nz_row_end; r_target >= nz_row_start; r_target--)
+        for (int r_target = (int)nz_row_end; r_target >= (int)nz_row_start; r_target--)
         {
             float a = B[IDX(r_pivot,  j, Bcols)];
             float b = B[IDX(r_target, j, Bcols)];
