@@ -99,25 +99,25 @@ const float R_GPS[EKF_GPS_MEAS_DIM] = {
 const float Q12[Q12_NUM_NON_ZERO_ELEMENTS] = {
    0.0000400f,
    0.0060000f,
-  -0.0000010f,
+  -1.1921000e-07f,
    0.0000383f,
    0.0057446f,
-  -0.0000010f,
+  -1.1921000e-07f,
    0.0000387f,
    0.0058095f,
-  -0.0000010f,
+  -1.1921000e-07f,
    0.0034641f,
-  -0.0000010f,
+  -1.1921000e-07f,
    0.0033166f,
-  -0.0000010f,
+  -1.1921000e-07f,
    0.0033541f,
-  -0.0000010f,
+  -1.1921000e-07f,
    0.0000270f,
-  -0.0000010f,
+  -0.0000009f,
    0.0000295f,
-  -0.0000010f,
+  -0.0000008f,
    0.0000355f,
-  -0.0000010f,
+  -0.0000006f,
    0.0002449f,
    0.0002646f,
    0.0003317f,
@@ -1601,13 +1601,12 @@ EKF_status_enum EKF_innovateSR(const float *x_hat0,
     }
     EKF_get_model_measurements_SR(x_hat0, singleMeasurement, &attitudeTermCache, y_hat);
 
-
     // get residual
     float r[EKF_SR_MAX_MEAS_DIM] = {0};
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
-    
-    
+
+
     switch(singleMeasurement->measurementType)
     {
         case(EKF_SR_MEAS_GPS_P):
@@ -1908,6 +1907,7 @@ static inline EKF_status_enum EKF_SR_update_baro(const float *x_hat0,
         }
     }
 
+
     // this gives the matrix
     // [rootY rootY*K'; 
     //    0   rootPnew (SNew)]
@@ -2017,7 +2017,7 @@ static inline void update_states_SR(const float *x_hat0,
     //   0   rootPnew (SNew)]
     // first we solve rootY' * w = r
     // rootY' is lower triangular
-    float w[measDim];
+    float w[EKF_SR_MAX_MEAS_DIM] = {0};
     for(size_t i = 0; i < measDim; i++)
     {   
         float sum = r[i];
