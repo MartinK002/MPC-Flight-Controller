@@ -1498,54 +1498,71 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
     float STemp[2*EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
 
-    // FS1 = Fn*Sn and FS2 = Fn*Snb + ... fused together
+    // SF1 = Sn*Fn'
     for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
     {
-        float *row = &STemp[i * EKF_NUM_ERR_STATES];
         int aStart = rowPtrFn[i];
         int aEnd = aStart + rowLenFn[i];
         for (int a = aStart; a < aEnd; a++)
         {
             int k = Fn_col[a];
             float Fik = Fn[a];
-
-            for (size_t j = k; j < EKF_NUM_NAV_STATES; j++)
-                row[j] += Fik * S0[IDX(k, j, EKF_NUM_ERR_STATES)];
-            
-            for (size_t j = EKF_NUM_NAV_STATES; j < EKF_NUM_ERR_STATES; j++)
-                row[j] += Fik * S0[IDX(k, j, EKF_NUM_ERR_STATES)];
+            for (size_t j = 0; j < EKF_NUM_NAV_STATES; j++)
+            {
+                STemp[IDX(j, i, EKF_NUM_ERR_STATES)] += Fik * S0[IDX(j, k, EKF_NUM_ERR_STATES)];
+            }
         }
     }
 
-    // FS2 += Fb*Sb
+    // SF1 += Snb * Fb'
     for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
     {
-        float *row = &STemp[(i + EKF_FB_ROW_OFFSET) * EKF_NUM_ERR_STATES];
-
         int aStart = rowPtrFb[i];
         int aEnd = rowPtrFb[i] + rowLenFb[i];
         for (int a = aStart; a < aEnd; a++)
         {
             int k = Fb_col[a];
             float Fik = Fb[a];
-
-            for (size_t j = k; j < EKF_NUM_BIAS_STATES; j++)
+            for (size_t j = 0; j < EKF_NUM_NAV_STATES; j++)
             {
-                row[j + EKF_NUM_NAV_STATES] += Fik * S0[IDX(k + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+                STemp[IDX(j, i + EKF_FB_ROW_OFFSET, EKF_NUM_ERR_STATES)] += Fik * S0[IDX(j, k + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
             }
         }
     }
 
-    // FS3 = 0;
+    // SF2 = Snb
+    for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    {
+        for(size_t j = 0; j < EKF_NUM_BIAS_STATES; j++)
+        {
+            STemp[IDX(i, j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)] += S0[IDX(i,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+        }
+    }
+
+
+    // SF3 += SbFb'
+    for (size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
+    {
+        int aStart = rowPtrFb[i];
+        int aEnd = rowPtrFb[i] + rowLenFb[i];
+        for (int a = aStart; a < aEnd; a++)
+        {
+            int k = Fb_col[a];
+            float Fik = Fb[a];
+            for (size_t j = 0; j < EKF_NUM_NAV_STATES; j++)
+            {
+                STemp[IDX(j + EKF_NUM_NAV_STATES, i + EKF_FB_ROW_OFFSET, EKF_NUM_ERR_STATES)] += Fik * S0[IDX(j + EKF_NUM_NAV_STATES, k + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+            }
+        }
+    }
 
     // FS4 = Sb
     for(size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
     {
-        float *row = &STemp[(i + EKF_NUM_NAV_STATES) * EKF_NUM_ERR_STATES];
-
         for(size_t j = i; j < EKF_NUM_BIAS_STATES; j++)
         {
-            row[j + EKF_NUM_NAV_STATES] = S0[IDX(i + EKF_NUM_NAV_STATES,j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
+            STemp[IDX(i + EKF_NUM_NAV_STATES, j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)] += 
+            S0[IDX(i + EKF_NUM_NAV_STATES, j + EKF_NUM_NAV_STATES, EKF_NUM_ERR_STATES)];
         }
     }
 
@@ -1560,11 +1577,13 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
     qr_givens_sparse(STemp, 
                      2*EKF_NUM_ERR_STATES, 
                      EKF_NUM_ERR_STATES, 
-                     EKF_NUM_ERR_STATES, 
+                     0, 
                      2*EKF_NUM_ERR_STATES-1,
                      0,
                      EKF_NUM_ERR_STATES-1);
-    
+    //mat_op_err_enum merr = qr_givens(STemp, 2*EKF_NUM_ERR_STATES, EKF_NUM_ERR_STATES);
+    //(void)merr;
+
     for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
@@ -1572,6 +1591,7 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
             SNew[IDX(i,j,EKF_NUM_ERR_STATES)] = STemp[IDX(i,j,EKF_NUM_ERR_STATES)];
         }
     }
+
 
     return EKF_OK;
 
@@ -1799,7 +1819,7 @@ static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
     // forms rootR block
     for(size_t i = 0; i < EKF_SR_MAG_MEAS_DIM; i++)
     {
-        B[IDX(i, i, Bdim)] = sqrtf(R_mag[i]);
+        B[IDX(i, i, Bdim)] = sqrtf(R_mag[IDX(i, i, EKF_SR_MAG_MEAS_DIM)]);
     }
 
     // forms rootP*H_mag' block
@@ -1820,6 +1840,7 @@ static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
             }
         }
     }
+
 
     // forms rootP (S0) block
     for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
@@ -2088,12 +2109,11 @@ static inline void qr_givens_sparse(float *B,
         size_t r_pivot = j;
         for (int r_target = (int)nz_row_end; r_target >= (int)nz_row_start; r_target--)
         {
+            if ((size_t)r_target <= j) continue;  // skip diagonal and above
             float a = B[IDX(r_pivot,  j, Bcols)];
             float b = B[IDX(r_target, j, Bcols)];
-
             if (fabsf(b) < 1e-7f * fabsf(a) || (fabsf(a) < 1e-12f && fabsf(b) < 1e-12f))
                 continue;
-
             float r = sqrtf(a*a + b*b);
             float oneOverR = 1.0f / r;
             float c =  a * oneOverR;
