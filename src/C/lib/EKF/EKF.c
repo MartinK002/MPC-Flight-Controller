@@ -1822,8 +1822,8 @@ static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
         B[IDX(i, i, Bdim)] = sqrtf(R_mag[IDX(i, i, EKF_SR_MAG_MEAS_DIM)]);
     }
 
-    // forms rootP*H_mag' block
-    float Hmag[EKF_HMAG_NON_ZERO_ELEMENTS];
+    //forms rootP*H_mag' block
+    float Hmag[EKF_HMAG_NON_ZERO_ELEMENTS] = {0};
     EKF_get_mag_jacobian(x_hat0, AttitudeCache, Hmag);
 
     for (size_t j = 0; j < EKF_SR_MAG_MEAS_DIM; j++)
@@ -1854,7 +1854,6 @@ static inline EKF_status_enum EKF_SR_update_mag(const float *x_hat0,
     // this gives the matrix
     // [rootY rootY*K'; 
     //    0   rootPnew (SNew)]
-    //mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
     qr_givens_sparse(B, Bdim, Bdim, EKF_SR_MAG_MEAS_DIM, Bdim-1, 0, EKF_SR_MAG_MEAS_DIM - 1);
 
     update_states_SR(x_hat0, r, B, x_hatNew, EKF_SR_MAG_MEAS_DIM, Bdim);
