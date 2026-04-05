@@ -18,21 +18,13 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "usb_device.h"
+#include "gps_suite.h"
+#include "usbd_cdc_if.h"
+#include "EKF.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "usb_device.h"
-#include "usbd_cdc_if.h"
-#include "SPI_suite.h"
-#include "ICM_suite.h"
-#include "I2C_suite.h"
-#include "BMP390_suite.h"
-#include "matops.h"
-#include "HIL.h"
-#include "autopilot_suite.h"
-#include "mission.h"
-
-#include "usbd_cdc_if.h"
 
 /* USER CODE END Includes */
 
@@ -53,8 +45,11 @@
 
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c1;
-UART_HandleTypeDef uart;
+
 SPI_HandleTypeDef hspi1;
+
+UART_HandleTypeDef huart2;
+DMA_HandleTypeDef hdma_usart2_rx;
 
 /* USER CODE BEGIN PV */
 
@@ -63,14 +58,17 @@ SPI_HandleTypeDef hspi1;
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_I2C1_Init(void);
+static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
 /* USER CODE END 0 */
 
 /**
@@ -81,6 +79,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
+
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -101,117 +100,169 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_SPI1_Init();
   MX_USB_DEVICE_Init();
   MX_I2C1_Init();
+  MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  //uint8_t whoami = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_2);
+  gps_uart_dma_config();
   /* USER CODE END 2 */
+  
+  // DWT
+  // Enable TRC (Trace)
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
 
+  // Reset cycle counter
+  DWT->CYCCNT = 0;
+
+  // Enable cycle counter
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+
+  
+  float x_hat0[EKF_NUM_NOM_STATES] = {35.0000,
+                                        -10.0000,
+                                        -20.0000,
+                                        10.0000,
+                                            0.0,
+                                            0.0,
+                                        0.9924,
+                                        -0.0076,
+                                        0.0868,
+                                        0.0868,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            0,
+                                            0};
+    float IMUMeasurements[6] = {1.4090,
+                                1.4172,
+                                0.6715,
+                                -0.2415,
+                                0.1434,
+                                0.3260};
+
+    float y_GPS_P[3] = {35.0000,
+                        -10.0000,
+                        -20.0000};
+
+    float y_GPS_V[3] = {10.0000,
+                        0.0,
+                        0.0};
+
+    float y_mag[3] = {1,
+                     0,
+                     0
+    };
+
+    float y_baro[3] = {0};
+    y_baro[0] = 9.9630e+04f;
+
+    float y_hatGPS[6] = {0};
+    EKF_measurement_SR singleMeasurementGPSP, singleMeasurementGPSV, singleMeasurementMAG, singleMeasurementBARO;
+    memcpy(singleMeasurementGPSP.y, y_GPS_P, sizeof(y_GPS_P));
+    singleMeasurementGPSP.measurementAvailable = true;
+    singleMeasurementGPSP.measurementType = EKF_SR_MEAS_GPS_P;
+    singleMeasurementGPSP.dim = 3U;
+    const float R_GPS_P[9] = {8.792411039999999f,0, 0,
+                              0, 8.792411039999999f, 0,
+                              0, 0, 8.792411039999999f};
+    memcpy(singleMeasurementGPSP.R, R_GPS_P, sizeof(R_GPS_P));
+
+
+    memcpy(singleMeasurementGPSV.y, y_GPS_V, sizeof(y_GPS_V));
+    singleMeasurementGPSV.measurementAvailable = true;
+    singleMeasurementGPSV.measurementType = EKF_SR_MEAS_GPS_V;
+    singleMeasurementGPSV.dim = 3U;
+    const float R_GPS_V[9] = {0.000625000000000f,0, 0,
+                              0, 0.000625000000000f, 0,
+                              0, 0, 0.000625000000000f};
+    memcpy(singleMeasurementGPSV.R, R_GPS_V, sizeof(R_GPS_V));
+
+
+    float y_hatMag[6] = {0};
+    memcpy(singleMeasurementMAG.y, y_mag, sizeof(y_mag));
+    singleMeasurementMAG.measurementAvailable = true;
+    singleMeasurementMAG.measurementType = EKF_SR_MEAS_MAG;
+    singleMeasurementMAG.dim = 3U;
+    const float R_mag[9] = {0.001453300000000f, 0, 0,
+                            0, 0.001088600000000f, 0,
+                            0, 0, 0.000929920000000f};
+    memcpy(singleMeasurementMAG.R, R_mag, sizeof(R_mag));
+
+    float y_hatBaro[6] = {0};
+    memcpy(singleMeasurementBARO.y, y_baro, sizeof(y_baro));
+    singleMeasurementBARO.measurementAvailable = true;
+    singleMeasurementBARO.measurementType = EKF_SR_MEAS_BARO;
+    singleMeasurementBARO.dim = 1U;
+    singleMeasurementBARO.R[0] = 74.276818559999995f;
+
+
+    float x_hatNew[EKF_NUM_NOM_STATES] = {0};
+    float SNew[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+
+    bool initialize = true;
+
+    float S0[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {
+        1.5377, 1.4172, 1.3703, 0.3714, -1.4224, 0.1873, 0.961, 0.508, -0.0348, -2.3299, -0.1952, -0.1461, -0.2612, 1.6039, 0.4716, 0.2398, 0.8577, -0.2919, 0.1644,
+        0, 1.6715, -1.7115, -0.2256, 0.4882, -0.0825, 0.124, 0.282, -0.7982, -1.4491, -0.2176, -0.532, 0.4434, 0.0983, -1.2128, -0.6904, -0.6912, 0.3018, 0.7477,
+        0, 0, 0.8978, 1.1174, -0.1774, -1.933, 1.4367, 0.0335, 1.0187, 0.3335, -0.3031, 1.6821, 0.3919, 0.0414, 0.0662, -0.6516, 0.4494, 0.3999, -0.273,
+        0, 0, 0, -0.0891, -0.1961, -0.439, -1.9609, -1.3337, -0.1332, 0.3914, 0.023, -0.8757, -1.2507, -0.7342, 0.6524, 1.1921, 0.1006, -0.93, 1.5763,
+        0, 0, 0, 0, 2.4193, -1.7947, -0.1977, 1.1275, -0.7145, 0.4517, 0.0513, -0.4838, -0.948, -0.0308, 0.3271, -1.6118, 0.8261, -0.1768, -0.4809,
+        0, 0, 0, 0, 0, 1.8404, -1.2078, 0.3502, 1.3514, -0.1303, 0.8261, -0.712, -0.7411, 0.2323, 1.0826, -0.0245, 0.5362, -2.1321, 0.3275,
+        0, 0, 0, 0, 0, 0, 3.908, -0.2991, -0.2248, 0.1837, 1.527, -1.1742, -0.5078, 0.4264, 1.0061, -1.9488, 0.8979, 1.1454, 0.6647,
+        0, 0, 0, 0, 0, 0, 0, 1.0229, -0.589, -0.4762, 0.4669, -0.1922, -0.3206, -0.3728, -0.6509, 1.0205, -0.1319, -0.6291, 0.0852,
+        0, 0, 0, 0, 0, 0, 0, 0, 0.7062, 0.862, -0.2097, -0.2741, 0.0125, -0.2365, 0.2571, 0.8617, -0.1472, -1.2038, 0.881,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, -0.3617, 0.6252, 1.5301, -3.0292, 2.0237, -0.9444, 0.0012, 1.0078, -0.2539, 0.3232,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.1832, -0.249, -0.457, -2.2584, -1.3218, -0.0708, -2.1237, -1.4286, -0.7841,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.0642, 1.2424, 2.2294, 0.9248, -2.4863, -0.5046, -0.0209, -1.8054,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.0667, 0.3376, 0, 0.5812, -1.2706, -0.5607, 1.8586,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.0001, -0.0549, -2.1924, -0.3826, 2.1778, -0.6045,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.9111, -2.3193, 0.6487, 1.1385, 0.1034,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0799, 0.8257, -2.4969, 0.5632,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.0149, 0.4413, 0.1136,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.3981, -0.9047,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5323};
+
+  EKF_measurement_SR allMeasurements[4];
+  allMeasurements[0] = singleMeasurementGPSP;
+  allMeasurements[1] = singleMeasurementGPSV;
+  allMeasurements[2] = singleMeasurementMAG;
+  allMeasurements[3] = singleMeasurementBARO;
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  const char readyString[5] = {'R', 'E', 'A', 'D', 'Y'};
-  const char startString[5] = {'S', 'T', 'A', 'R', 'T'};
-  //uint8_t startBuff[5];
-  //uint8_t EKFBuff[sizeof(hil_ekf_pkt_t)]; 
-
-  bool isReady = false;
-
-  hil_ekf_pkt_t ekfPkt;
-
-  float velDes;
-  float phiDes;
-  float zDes;
-  bool initialize = true;
-
-  float stateVect[18];
-  float gyroRates[3];
-  float posVect[3];
-  float velVect[3];
-  float controlVect[4];
-
-  const mission_t *mission = get_mission();
-  
+  //uint32_t start, elapsed;
+  uint32_t elapsed_us;
+  EKF_status_enum ekferr;
+  char buff[64];
+  uint32_t timers[7];
+  uint32_t diff[6];
+  extern uint32_t elapsed;
   while (1)
   {
     
-    // Handshake
-    if(!isReady)
-    {
-        CDC_Transmit_FS((uint8_t *)readyString, sizeof(readyString));
-        HAL_Delay(10);
+    //start = DWT->CYCCNT;
+    ekferr = EKF_propagateSR(x_hat0, S0, IMUMeasurements, x_hatNew, SNew);
+    //elapsed = DWT->CYCCNT - start;
 
-        // Check if we have at least 5 bytes in stream
-        if(rx_accum_len >= 5)
-        {
-            if(memcmp(rx_accum, startString, 5) == 0)
-            {
-                isReady = true;
+    (void)ekferr;
+    elapsed_us = (uint32_t) ((float)elapsed / 100.0f);  // cycles / MHz
 
-                // consume the 5 bytes from buffer
-                memmove(rx_accum, rx_accum + 5, rx_accum_len - 5);
-                rx_accum_len -= 5;
-            }
-        }
-    }
-    // Control loop after handshake passes
-    else
-    {
-        // We may have multiple packets waiting, so use a while loop
-        while(rx_accum_len >= sizeof(hil_ekf_pkt_t))
-        {
-            bool parseIsSuccessful =
-                HIL_ParseEKF(rx_accum, sizeof(hil_ekf_pkt_t), &ekfPkt);
+    sprintf(buff, "Cycles: %lu | Time: %lu us\r\n", elapsed, elapsed_us);
 
-            if(parseIsSuccessful)
-            {
-                // consume this packet from buffer
-                memmove(rx_accum,
-                        rx_accum + sizeof(hil_ekf_pkt_t),
-                        rx_accum_len - sizeof(hil_ekf_pkt_t));
+    /* USER CODE END WHILE */
+    while(CDC_Transmit_FS((uint8_t*)buff, strlen(buff)) == USBD_BUSY);
+    HAL_Delay(1000);
 
-                rx_accum_len -= sizeof(hil_ekf_pkt_t);
-
-                // ---------------- PROCESS DATA ----------------
-
-                for(size_t i = 0; i < 18; i++)
-                {
-                    stateVect[i] = ekfPkt.payload[i];
-
-                    if(i < 3)
-                    {
-                        posVect[i]   = ekfPkt.payload[i];
-                        velVect[i]   = ekfPkt.payload[i+3];
-                        gyroRates[i] = ekfPkt.payload[i+18];
-                    }
-                }
-
-                ap_err_t l1err =
-                    L1_guidance(posVect, velVect,
-                                mission->segments, mission->numSegments,
-                                &phiDes, &velDes, &zDes, initialize);
-
-                ap_err_t ccerr =
-                    cascade_controller(phiDes, velDes, zDes,
-                                       stateVect, gyroRates,
-                                       controlVect, initialize);
-
-                if(initialize)
-                    initialize = false;
-
-                HIL_SendControl(ekfPkt.seq, controlVect);
-            }
-            else
-            {
-                // If parsing failed, drop ONE byte and try again
-                // This resynchronizes to SOF
-                memmove(rx_accum, rx_accum + 1, rx_accum_len - 1);
-                rx_accum_len -= 1;
-            }
-        }
-    }
+    /* USER CODE BEGIN 3 */
   }
-  
+  /* USER CODE END 3 */
 }
 
 /**
@@ -332,6 +383,55 @@ static void MX_SPI1_Init(void)
 }
 
 /**
+  * @brief USART2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART2_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART2_Init 0 */
+
+  /* USER CODE END USART2_Init 0 */
+
+  /* USER CODE BEGIN USART2_Init 1 */
+
+  /* USER CODE END USART2_Init 1 */
+  huart2.Instance = USART2;
+  huart2.Init.BaudRate = 115200;
+  huart2.Init.WordLength = UART_WORDLENGTH_8B;
+  huart2.Init.StopBits = UART_STOPBITS_1;
+  huart2.Init.Parity = UART_PARITY_NONE;
+  huart2.Init.Mode = UART_MODE_TX_RX;
+  huart2.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart2.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART2_Init 2 */
+
+  /* USER CODE END USART2_Init 2 */
+
+}
+
+/**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Stream5_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Stream5_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Stream5_IRQn);
+
+}
+
+/**
   * @brief GPIO Initialization Function
   * @param None
   * @retval None
@@ -350,14 +450,14 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : PA4 */
-  GPIO_InitStruct.Pin = GPIO_PIN_4;
+  /*Configure GPIO pin : PB0 */
+  GPIO_InitStruct.Pin = GPIO_PIN_0;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
