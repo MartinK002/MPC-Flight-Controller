@@ -119,6 +119,11 @@ mat_op_err_enum quat_mul(const float *q1,
 mat_op_err_enum qr_givens(float *A, 
                           size_t rows, 
                           size_t cols);
+
+mat_op_err_enum choleskyUpper(
+                    const float *A,
+                    float *U,
+                    size_t dimA);
 // ***FUNCTION DECLARATIONS END***
 
 #endif

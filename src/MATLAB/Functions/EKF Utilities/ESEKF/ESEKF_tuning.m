@@ -459,3 +459,10 @@ grid on
 % xlabel('t [s]','FontSize', fontSize)
 % ylabel('trace(P)','FontSize', fontSize)
 % grid on
+
+x_hat0_test = x_hat(:, end-1);
+x_hat_test = x_hat(:, end);
+P_test = P_new;
+
+[f, omega_meas] = IMU_model(X_out(:, end), Xdot_out(:, end), b_a(:, end), b_g(:, end), 1e-2);
+IMUMeasurements_test = [f;omega_meas];

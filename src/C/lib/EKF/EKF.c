@@ -1,5 +1,5 @@
 #include "EKF.h"
-
+#define DWT_CYCCNT (*(volatile uint32_t*)0xE0001004)
 
 /* Covariance matrices */
 const float Q[Q_NUM_NON_ZERO_ELEMENTS] = {
@@ -353,8 +353,14 @@ static inline void qr_givens_sparse(float *B,
                                     const size_t nz_row_start,
                                     const size_t nz_row_end,
                                     const size_t nz_col_start,
-                                    const size_t nz_col_end);                                    
+                                    const size_t nz_col_end);
 
+static inline void EKF_get_sys_jacobianSR(const float *x_hat0,
+                                          const float *IMUMeasurements,
+                                          const EKF_AttitudeCache *cache,
+                                          float *Fn,
+                                          float *Fb);                                                       
+                                         
                                         
 // General wrapper of EKF
 EKF_status_enum EKF_wrapper(const bool initialize,
@@ -409,7 +415,6 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
                               float *x_hatNew, 
                               float *PNew)
 {
-    EKF_status_enum ekferr;
 
     EKF_AttitudeCache attitudeTermCache;
     EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
@@ -583,7 +588,7 @@ EKF_status_enum EKF_propagate(const float *x_hat0,
 
     // + FbPbb
     //float temp[PNB_NUM_ROWS*PNB_NUM_COLS] = {0};
-    for (size_t i = 0; i < PNB_NUM_ROWS; i++)
+    for (size_t i = 0; i < EKF_FB_NUM_ROWS; i++)
     {
         
         int aStart = rowPtrFb[i];
@@ -838,6 +843,7 @@ static inline void EKF_prior_update_xhat(const float *x_hat0,
     for(size_t i = EKF_BA_X; i < EKF_BB + 1; i++)
         x_hat[i] = x_hat0[i];
 
+    (void)merr;
     
     return;
 }
@@ -890,7 +896,6 @@ EKF_status_enum EKF_innovate(const float *x_hat0,
                              float *x_hatNew, 
                              float *PNew)
 {
-    mat_op_err_enum merr;
 
     // unpack measurements into y
     float y[EKF_MAX_MEAS_DIM] = {0};
@@ -992,6 +997,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
             {
                 y_hat[i] = magVectBody[i] + magBias[i];
             }
+            (void)merr;
 
             break;
         }
@@ -1380,6 +1386,7 @@ static inline void update_states(const float *x_hat0,
     for(size_t i = EKF_BA_X; i < EKF_NUM_NOM_STATES; i++)
         x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
     
+    (void)merr;
     return;
 }
 
@@ -1472,17 +1479,19 @@ EKF_status_enum EKF_wrapper_SR(const bool initialize,
     return EKF_OK;
 }
 
-// SR EKF propagation function
+uint32_t start, elapsed;
 EKF_status_enum EKF_propagateSR(const float *x_hat0, 
                                 const float *S0, 
                                 const float *IMUMeasurements, 
                                 float *x_hatNew, 
                                 float *SNew)
 {
+    
     EKF_AttitudeCache attitudeTermCache;
     EKF_precompute_attitude_cache(x_hat0, &attitudeTermCache);
 
     /* State vector update */
+    
     EKF_prior_update_xhat(x_hat0, IMUMeasurements, &attitudeTermCache, x_hatNew);
 
 
@@ -1492,11 +1501,16 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
     // we form a stacked matrix A = [F*S; Q12]
     // we do QR on A to get the R matrix (upper triangular)
     // R is new covariance root SNew
-    float Fn[EKF_FN_NON_ZERO_ELEMENTS];
-    float Fb[EKF_FB_NON_ZERO_ELEMENTS];
+    
+    float Fn[EKF_NUM_NAV_STATES*EKF_NUM_NAV_STATES];
+    float Fb[EKF_NUM_BIAS_STATES*EKF_NUM_NAV_STATES];
     EKF_get_sys_jacobian(x_hat0, IMUMeasurements, &attitudeTermCache, Fn, Fb);
 
+
+    //start = DWT_CYCCNT;
     float STemp[2*EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+    //elapsed = DWT_CYCCNT - start;
+
 
     // SF1 = Sn*Fn'
     for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
@@ -1515,7 +1529,7 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
     }
 
     // SF1 += Snb * Fb'
-    for (size_t i = 0; i < EKF_NUM_NAV_STATES; i++)
+    for (size_t i = 0; i < EKF_FB_NUM_ROWS; i++)
     {
         int aStart = rowPtrFb[i];
         int aEnd = rowPtrFb[i] + rowLenFb[i];
@@ -1541,7 +1555,7 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
 
 
     // SF3 += SbFb'
-    for (size_t i = 0; i < EKF_NUM_BIAS_STATES; i++)
+    for (size_t i = 0; i < EKF_FB_NUM_ROWS; i++)
     {
         int aStart = rowPtrFb[i];
         int aEnd = rowPtrFb[i] + rowLenFb[i];
@@ -1581,6 +1595,7 @@ EKF_status_enum EKF_propagateSR(const float *x_hat0,
                      2*EKF_NUM_ERR_STATES-1,
                      0,
                      EKF_NUM_ERR_STATES-1);
+    
     //mat_op_err_enum merr = qr_givens(STemp, 2*EKF_NUM_ERR_STATES, EKF_NUM_ERR_STATES);
     //(void)merr;
 
@@ -2008,6 +2023,7 @@ static inline void EKF_get_model_measurements_SR(const float *x_hat0,
                 y_hat[i] = magVectBody[i] + magBias[i];
             }
 
+            (void)merr;
             break;
         }
 
@@ -2129,4 +2145,120 @@ static inline void qr_givens_sparse(float *B,
             for (size_t k = j; k < Bcols; k++)
                 B[IDX(j, k, Bcols)] = -B[IDX(j, k, Bcols)];
     }
+}
+
+static inline void EKF_get_sys_jacobianSR(const float *x_hat0,
+                                          const float *IMUMeasurements,
+                                          const EKF_AttitudeCache *cache,
+                                          float *Fn,
+                                          float *Fb)
+{
+
+    // NOTE: this function outputs the values of the system jacobian
+    //       The jacobian is partitioned as explained below.
+    //
+    // The partition used is as follows:
+    //
+    // Fn(9x9)      |     Fb(9x10)
+    //--------------+--------------
+    // 0(10x9)      |     I(10x10)
+    //
+    // Only Fn and Fb are returned in row array form contatining non-zero elements
+    // Fn and Fb must be passed as zero init
+
+    /* Precomputing like terms */
+    const float dt = EKF_DISC_PERIOD;
+
+    // bias corrected accelerometer measurements on x y and z axes
+    float fc1 = (IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X]);
+    float fc2 = (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y]);
+    float fc3 = (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z]);
+
+    float r11dt = cache->r11*dt;
+    float r12dt = cache->r12*dt;
+    float r13dt = cache->r13*dt;
+    float r21dt = cache->r21*dt;
+    float r22dt = cache->r22*dt;
+    float r23dt = cache->r23*dt;
+    float r31dt = cache->r31*dt;
+    float r32dt = cache->r32*dt;
+    float r33dt = cache->r33*dt;
+
+    // bias corrected gyroscope readings (pre-scaling by deltaT to save compute)
+    float dtomegac1 = (IMUMeasurements[GYRO_X] - x_hat0[EKF_BG_X])*dt;
+    float dtomegac2 = (IMUMeasurements[GYRO_Y] - x_hat0[EKF_BG_Y])*dt;
+    float dtomegac3 = (IMUMeasurements[GYRO_Z] - x_hat0[EKF_BG_Z])*dt;
+
+    float fc2r13dt = fc2*r13dt;
+    float fc3r12dt = fc3*r12dt;
+    float fc1r23dt = fc1*r23dt;
+    float fc2r23dt = fc2*r23dt;
+    float fc3r22dt = fc3*r22dt;
+    float fc2r33dt = fc2*r33dt;
+    float fc3r32dt = fc3*r32dt;
+    float fc1r13dt = fc1*r13dt;
+    float fc3r11dt = fc3*r11dt;
+    float fc1r12dt = fc1*r12dt;
+    float fc2r11dt = fc2*r11dt;
+    float fc3r21dt = fc3*r21dt;
+    float fc1r22dt = fc1*r22dt;
+    float fc2r21dt = fc2*r21dt;
+    float fc1r33dt = fc1*r33dt;
+    float fc3r31dt = fc3*r31dt;
+    float fc1r32dt = fc1*r32dt;
+    float fc2r31dt = fc2*r31dt;
+
+
+    /* Assembling output matrix */
+    // non-zero elements of Fn'
+    Fn[0] = 1.0f;
+    Fn[10] = 1.0f;
+    Fn[20] = 1.0f;
+    Fn[27] = dt;
+    Fn[30] = 1.0f;
+    Fn[37] = dt;
+    Fn[40] = 1.0f;
+    Fn[47] = dt;
+    Fn[50] = 1.0f;
+    Fn[60] = 1.0f;
+    Fn[70] = 1.0f;
+    Fn[75] = (fc2r13dt - fc3r12dt);
+    Fn[76] = (fc2r23dt - fc3r22dt);
+    Fn[77] = (fc2r33dt - fc3r32dt);
+    Fn[79] = -dtomegac3;
+    Fn[80] = dtomegac2 + 1.0f;
+
+
+
+    // non-zero elements of Fb'
+    Fb[3] = -(fc1r13dt - fc3r11dt);
+    Fb[4] = -(fc1r23dt - fc3r21dt);
+    Fb[5] = -(fc1r33dt - fc3r31dt);
+    Fb[6] = dtomegac3;
+    Fb[8] = -dtomegac1;
+
+    Fb[12] = (fc1r12dt - fc2r11dt);
+    Fb[13] = (fc1r22dt - fc2r21dt);
+    Fb[14] = (fc1r32dt - fc2r31dt);
+    Fb[15] = -dtomegac2;
+    Fb[16] = dtomegac1;
+
+    Fb[21] = -r11dt;
+    Fb[22] = -r21dt;
+    Fb[23] = -r31dt;
+
+    Fb[30] = -r12dt;
+    Fb[31] = -r22dt;
+    Fb[32] = -r32dt;
+    Fb[33] = -dt;
+
+    Fb[39] = -r13dt;
+    Fb[40] = -r23dt;
+    Fb[41] = -r33dt;
+    Fb[43] = -dt;
+
+    Fb[53] = -dt;
+
+
+    return;
 }

@@ -384,3 +384,45 @@ mat_op_err_enum qr_givens(float *A, size_t rows, size_t cols)
     return MATH_ERR_OK;
 }
 
+mat_op_err_enum choleskyUpper(
+                    const float *A,
+                    float *U,
+                    size_t dimA)
+{
+    if (!A || !U)
+        return MATH_ERR_NULL_PTR;
+
+    if (dimA == 0)
+        return MATH_ERR_BAD_DIM;
+
+    for (size_t i = 0; i < dimA; i++)
+    {
+        for (size_t j = 0; j < i; j++)
+            U[IDX(i, j, dimA)] = 0.0f;
+
+        for (size_t j = i; j < dimA; j++)
+            U[IDX(i, j, dimA)] = A[IDX(i, j, dimA)];
+    }
+
+    for (size_t k = 0; k < dimA; k++)
+    {
+        float diag = U[IDX(k,k,dimA)];
+        if (diag < 1e-12f)
+            return MATH_ERR_NOT_POS_DEF;
+
+        diag = sqrtf(diag);
+        U[IDX(k,k,dimA)] = diag;
+        float invDiag = 1.0f / diag;
+        for (size_t j = k + 1; j < dimA; j++)
+            U[IDX(k,j,dimA)] *= invDiag;
+
+        for (size_t i = k + 1; i < dimA; i++)
+        {
+            float Uki = U[IDX(k,i,dimA)];
+            for (size_t j = i; j < dimA; j++)
+                U[IDX(i,j,dimA)] -= Uki * U[IDX(k,j,dimA)];
+        }
+    }
+    
+    return MATH_ERR_OK;
+}
