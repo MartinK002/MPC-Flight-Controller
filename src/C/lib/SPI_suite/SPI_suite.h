@@ -2,7 +2,7 @@
 #define SPI_DRIVER_H
 
 #include <stdint.h>
-#include "stm32f4xx_hal.h"
+#include "stm32h7xx_hal.h"
 
 // SPI API
 uint8_t SPI_read(uint8_t reg);

@@ -9,17 +9,17 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
     // Note: Conversion constants defined in datasheet for conversion to unit earth accelerations g = 9.81 m/s^2
     switch (gyroScale) {
-        case ICM_GYRO_SCALE_250:  gyro_scale_factor = 131.0f; break;
-        case ICM_GYRO_SCALE_500:  gyro_scale_factor = 65.5f;  break;
-        case ICM_GYRO_SCALE_1000: gyro_scale_factor = 32.8f;  break;
-        case ICM_GYRO_SCALE_2000: gyro_scale_factor = 16.4f;  break;
+        case ICM_GYRO_SCALE_250:  gyro_scale_factor = 1/131.0f; break;
+        case ICM_GYRO_SCALE_500:  gyro_scale_factor = 1/65.5f;  break;
+        case ICM_GYRO_SCALE_1000: gyro_scale_factor = 1/32.8f;  break;
+        case ICM_GYRO_SCALE_2000: gyro_scale_factor = 1/16.4f;  break;
     }
 
     switch (accelScale) {
-        case ICM_ACCEL_SCALE_2:  accel_scale_factor = 16384.0f; break;
-        case ICM_ACCEL_SCALE_4:  accel_scale_factor = 8192.0f;  break;
-        case ICM_ACCEL_SCALE_8:  accel_scale_factor = 4096.0f;  break;
-        case ICM_ACCEL_SCALE_16: accel_scale_factor = 2048.0f;  break;
+        case ICM_ACCEL_SCALE_2:  accel_scale_factor = 1/16384.0f; break;
+        case ICM_ACCEL_SCALE_4:  accel_scale_factor = 1/8192.0f;  break;
+        case ICM_ACCEL_SCALE_8:  accel_scale_factor = 1/4096.0f;  break;
+        case ICM_ACCEL_SCALE_16: accel_scale_factor = 1/2048.0f;  break;
     }
 
     // ICM20948 setup sequence
@@ -210,7 +210,7 @@ void ICM_read_accel_gyro(volatile float data[6]) {
     // rx[1..12] now contains 12 bytes: gyro X/Y/Z and accel X/Y/Z
     for (int i = 0; i < 6; i++) {
         int16_t raw = (int16_t)((rx[2*i + 1] << 8) | rx[2*i + 2]);
-        data[i] = (i < 3) ? raw / gyro_scale_factor : raw / accel_scale_factor;
+        data[i] = (i < 3) ? raw * gyro_scale_factor : raw * accel_scale_factor;
     }
 }
 

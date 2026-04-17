@@ -2,7 +2,7 @@
 #define I2C_DRIVER_H
 
 #include <stdint.h>
-#include "stm32f4xx_hal.h"
+#include "stm32h7xx_hal.h"
 extern I2C_HandleTypeDef hi2c1;
 
 #define I2C_COMM_TOUT 500

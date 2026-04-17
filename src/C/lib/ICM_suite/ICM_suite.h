@@ -2,7 +2,7 @@
 #define ICM_DRIVER_H
 
 #include <stdint.h>
-#include "stm32f4xx_hal.h"
+
 #include <stdbool.h>
 #include "pin_definitions.h"
 #include "SPI_suite.h"

@@ -2,7 +2,7 @@
 #define BMP_DRIVER_H
 
 #include <stdint.h>
-#include "stm32f4xx_hal.h"
+#include "stm32h7xx_hal.h"
 #include <stdbool.h>
 
 // Struct for defining comp params 

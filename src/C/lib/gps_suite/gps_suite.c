@@ -1,10 +1,10 @@
 #include "gps_suite.h"
 
-extern UART_HandleTypeDef huart2;
+extern UART_HandleTypeDef huart4;
 
 
 // parser
-uint8_t gps_dma_buf[GPS_DMA_BUF_SIZE];
+__attribute__((section(".AXI_SRAM"))) __attribute__((aligned(32))) uint8_t gps_dma_buf[GPS_DMA_BUF_SIZE];
 uint16_t gps_old_pos = 0;
 ubx_parser_t parser = {0};
 
@@ -16,17 +16,19 @@ static bool epoch_ready = false;
 // to be called after MX_USARTx_UART_Init();
 void gps_uart_dma_config(void)
 {
-    HAL_UARTEx_ReceiveToIdle_DMA(&huart2, gps_dma_buf, GPS_DMA_BUF_SIZE);
-    __HAL_DMA_DISABLE_IT(huart2.hdmarx, DMA_IT_HT);
+    HAL_UARTEx_ReceiveToIdle_DMA(&huart4, gps_dma_buf, GPS_DMA_BUF_SIZE);
+    __HAL_DMA_DISABLE_IT(huart4.hdmarx, DMA_IT_HT);
 }
 
 
 // uart rx interrupt definition
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
-    if (huart == &huart2)
+    if (huart == &huart4)
     {
-        uint16_t pos = GPS_DMA_BUF_SIZE - __HAL_DMA_GET_COUNTER(huart2.hdmarx);
+        SCB_InvalidateDCache_by_Addr((uint32_t*)gps_dma_buf, GPS_DMA_BUF_SIZE);
+
+        uint16_t pos = GPS_DMA_BUF_SIZE - __HAL_DMA_GET_COUNTER(huart4.hdmarx);
 
         if (pos != gps_old_pos)
         {

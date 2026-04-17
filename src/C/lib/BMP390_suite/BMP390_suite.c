@@ -1,8 +1,7 @@
-#include <main.h>
 #include "BMP390_suite.h"
 #include "I2C_suite.h"
 
-extern I2C_HandleTypeDef hi2c1;
+extern I2C_HandleTypeDef hi2c4;
 
 
 // BMP390 initialization function

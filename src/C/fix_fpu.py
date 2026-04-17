@@ -1,13 +1,13 @@
 Import("env")
 env.Append(
     CCFLAGS=[
-        "-mcpu=cortex-m4",
+        "-mcpu=cortex-m7",
         "-mfloat-abi=hard",
-        "-mfpu=fpv4-sp-d16"
+        "-mfpu=fpv5-sp-d16"
     ],
     LINKFLAGS=[
-        "-mcpu=cortex-m4",
+        "-mcpu=cortex-m7",
         "-mfloat-abi=hard",
-        "-mfpu=fpv4-sp-d16"
+        "-mfpu=fpv5-sp-d16"
     ]
 )
