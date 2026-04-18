@@ -961,7 +961,7 @@ static inline void EKF_get_model_measurements(const float *x_hat0,
             for(size_t i = 0; i < singleMeasurement->dim; i++)
                 y_hat[i] = x_hat0[i + EKF_POS_X];
             
-                break;
+            break;
         }
 
         // mag measures magnetic vector in body frame
@@ -1978,7 +1978,7 @@ static inline void EKF_get_model_measurements_SR(const float *x_hat0,
             for(size_t i = 0; i < singleMeasurement->dim; i++)
                 y_hat[i] = x_hat0[i + EKF_POS_X];
             
-                break;
+            break;
         }
 
         case EKF_SR_MEAS_GPS_V:
@@ -1986,7 +1986,7 @@ static inline void EKF_get_model_measurements_SR(const float *x_hat0,
             for(size_t i = 0; i < singleMeasurement->dim; i++)
                 y_hat[i] = x_hat0[i + EKF_VEL_X];
             
-                break;
+            break;
         }
 
         // mag measures magnetic vector in body frame

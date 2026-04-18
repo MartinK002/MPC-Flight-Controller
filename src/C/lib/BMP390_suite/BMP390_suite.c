@@ -5,12 +5,17 @@ extern I2C_HandleTypeDef hi2c4;
 
 
 // BMP390 initialization function
-uint8_t BMP390_initialize(){
+BMP_status_t BMP390_initialize(){
 
     // Note: Values being written to regs according to datasheet, pages 31 - 39
     uint8_t temp = 0;
     // Get chip id
     uint8_t whoami = I2C_read(BMP_SLAVE_ADDR, 0x00);
+
+    if(whoami == BMP_CHIP_ID)
+        return BMP_OK;
+    else
+        return BMP_NOT_OK;
 
     // Power on to normal mode, start pressure and temp sensor
     temp = (1 << 4) | (1 << 5) | (1 << 1) | 1;

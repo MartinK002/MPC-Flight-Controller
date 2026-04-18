@@ -5,7 +5,7 @@ extern SPI_HandleTypeDef hspi1;
 static float gyro_scale_factor = 1.0f;
 static float accel_scale_factor = 1.0f;
 
-uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
+ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
     // Note: Conversion constants defined in datasheet for conversion to unit earth accelerations g = 9.81 m/s^2
     switch (gyroScale) {
@@ -143,7 +143,13 @@ uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
     // Whoami for comms test
     uint8_t status = SPI_read(ICM_WHO_AM_I);
+
     HAL_Delay(100);
+
+    if(status == ICM_WHOAMI_VALUE)
+        return ICM_OK;
+    else
+        return ICM_NOT_OK;
 
     return status;
 }

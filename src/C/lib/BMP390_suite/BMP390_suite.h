@@ -26,13 +26,21 @@ struct BMPCalibStruct{
     float t_lin;
 }BMPCalibData;
 
+
+typedef enum
+{
+    BMP_OK,
+    BMP_NOT_OK
+} BMP_status_t;
+
 #define BMP_I2C_COMM_TOUT 500
 #define BMP_SLAVE_ADDR (0x77 << 1)
 #define BMP_PRES_DATA 0x04
 #define BMP_TEMP_DATA 0x07
 #define BMP_CALIB 0x31
+#define BMP_CHIP_ID 0x60
 
-uint8_t BMP390_initialize();
+BMP_status_t BMP390_initialize();
 uint32_t BMP390_read_pres_int();
 uint32_t BMP390_read_temp_int();
 

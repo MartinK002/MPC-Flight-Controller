@@ -60,8 +60,16 @@
 
 #define ICM_MAG_CONVERSION_CONSTANT 0.1499f
 
+#define ICM_WHOAMI_VALUE 0xEA
 
-uint8_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale);
+typedef enum
+{
+    ICM_OK,
+    ICM_NOT_OK
+
+} ICM_status_t;
+
+ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale);
 
 float ICM_read_gyro(uint8_t axis);
 float ICM_read_accel(uint8_t axis);
