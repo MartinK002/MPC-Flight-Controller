@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include "stm32h7xx_hal.h"
 #include "EKF.h"
+#include "FreeRTOS.h"
+#include "queue.h"       // QueueHandle_t, xQueueCreate, xQueueSend etc
+#include "semphr.h"      // SemaphoreHandle_t, xSemaphoreCreateMutex etc
+#include "task.h"        // TaskHandle_t, vTaskDelay etc
 
 
 #define GPS_DMA_BUF_SIZE 512U
@@ -31,7 +35,7 @@
 #define GPS_EARTH_RADIUS 6371000.0f
 
 // position of NED origin
-#define GPS_DEG_TO_RAD 0.0174533f
+#define GPS_DEG_TO_RAD (3.14159265f / 180.0f)
 #define GPS_DEG_CONVERSION_CONSTANT 1e-7f
 
 #define GPS_LAT_ORIGIN (45.850602320788234f * GPS_DEG_TO_RAD)

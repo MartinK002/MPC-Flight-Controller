@@ -11,9 +11,11 @@ SemaphoreHandle_t telem_semaphore = NULL;
 SemaphoreHandle_t spi_mutex  = NULL;
 SemaphoreHandle_t i2c1_mutex = NULL;
 SemaphoreHandle_t i2c2_mutex = NULL;
+SemaphoreHandle_t cdc_mutex = NULL;
 
+static bool rtosRunning = false;
 
-gps_epoch_t gpsEpoch;
+volatile UBaseType_t imu_watermark = 0;
 
 static uint8_t checksum(uint8_t *data, uint8_t len) 
 {
@@ -28,52 +30,71 @@ static void send_diag_msg(diag_msg_id msgID, uint8_t *payload, uint8_t numBytes)
 {
     diag_msg_t msg;
     msg.sof = DIAG_SOF;
-    msg.id = (uint8_t)msgID;
+    msg.id  = (uint8_t)msgID;
     msg.len = numBytes;
     memcpy(msg.payload, payload, numBytes);
-
     msg.crc = checksum(&msg.id, sizeof(msg.id) + sizeof(msg.len) + numBytes);
 
-    uint8_t buffer[sizeof(diag_msg_t)] = {0};
-    memcpy(buffer, &msg, sizeof(msg));
+    // build a compact transmit buffer: sof + id + len + payload(numBytes) + crc
+    uint8_t tx[3 + numBytes + 1];
+    tx[0] = msg.sof;
+    tx[1] = msg.id;
+    tx[2] = msg.len;
+    memcpy(&tx[3], msg.payload, numBytes);
+    tx[3 + numBytes] = msg.crc;
 
-    CDC_Transmit_FS(buffer, sizeof(msg.sof) + sizeof(msg.id) + sizeof(msg.len) + numBytes + sizeof(msg.crc));
+    if(rtosRunning)
+    {
+        xSemaphoreTake(cdc_mutex, portMAX_DELAY);
+        CDC_Transmit_FS(tx, sizeof(tx));
+        xSemaphoreGive(cdc_mutex);
+    }
+    else
+    {
+        CDC_Transmit_FS(tx, sizeof(tx));
+    }
 }
 
 
 void system_init(void)
 {
-    imu_queue  = xQueueCreate(1, sizeof(imu_measurement_t));
-    baro_queue = xQueueCreate(1, sizeof(baro_measurement_t));
-    gps_queue  = xQueueCreate(1, sizeof(gps_measurement_t));
-    mag_queue  = xQueueCreate(1, sizeof(mag_measurement_t));
-    
-    telem_semaphore = xSemaphoreCreateBinary();
+    HAL_Delay(3000);
 
-    spi_mutex  = xSemaphoreCreateMutex();
-    i2c1_mutex = xSemaphoreCreateMutex();
-    i2c2_mutex = xSemaphoreCreateMutex();
+    // test transmit to verify USB is alive
+    uint8_t test = 0xAA;
+    send_diag_msg(ICMDiag, &test, 1);
+    HAL_Delay(500);
+
+    // imu_queue  = xQueueCreate(1, sizeof(imu_measurement_t));
+    // baro_queue = xQueueCreate(1, sizeof(baro_measurement_t));
+    // gps_queue  = xQueueCreate(1, sizeof(gps_measurement_t));
+    // mag_queue  = xQueueCreate(1, sizeof(mag_measurement_t));
+    
+    // telem_semaphore = xSemaphoreCreateBinary();
+
+    // spi_mutex  = xSemaphoreCreateMutex();
+    // i2c1_mutex = xSemaphoreCreateMutex();
+    // i2c2_mutex = xSemaphoreCreateMutex();
+    // cdc_mutex = xSemaphoreCreateMutex();
+
+    HAL_Delay(3000);
 
     // verify SPI connection to ICM and apply config
+    uint8_t payload;
     ICM_status_t ICMStatus = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_4);
-    if(ICMStatus != ICM_OK)
-    {
-        uint8_t payload = (uint8_t)ICMStatus;
-        send_diag_msg(ICMDiag, &payload, sizeof(payload));
-    }
+    payload = (uint8_t)ICMStatus;
+    send_diag_msg(ICMDiag, &payload, sizeof(payload));
 
     // verify I2C connection to BMP and apply config
     BMP_status_t BMPStatus = BMP390_initialize();
-    if(BMPStatus != BMP_OK)
-    {
-        uint8_t payload = (uint8_t)BMPStatus;
-        send_diag_msg(BMPDiag, &payload, sizeof(payload));
-    }
+    payload = (uint8_t)BMPStatus;
+    send_diag_msg(BMPDiag, &payload, sizeof(payload));
 
     // wait for GPS fix to be acquired
     float posNED[3] = {0};
     float velNED[3] = {0};
     gps_uart_dma_config();  // apply dma config and start parser
+    gps_epoch_t gpsEpoch;
     while(1)
     {
         // pair nav and cov messages into staging container
@@ -83,6 +104,8 @@ void system_init(void)
             gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
             if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
             {
+                payload = (uint8_t)pvtStatus;
+                send_diag_msg(GPSDiag, &payload, sizeof(payload));
                 break;
             }
             else
@@ -92,33 +115,39 @@ void system_init(void)
             HAL_Delay(100);
     }
 
-        // task attributes
-    const osThreadAttr_t imu_attr = {
-        .name       = "task_imu",
-        .stack_size = 512,
-        .priority   = osPriorityHigh
-    };
-    const osThreadAttr_t baro_attr = {
-        .name       = "task_baro",
-        .stack_size = 256,
-        .priority   = osPriorityNormal
-    };
-    const osThreadAttr_t gps_attr = {
-        .name       = "task_gps",
-        .stack_size = 512,
-        .priority   = osPriorityNormal
-    };
-    const osThreadAttr_t telem_attr = {
-        .name       = "task_telemetry",
-        .stack_size = 512,
-        .priority   = osPriorityLow
-    };
+    //     // task attributes
+    // const osThreadAttr_t imu_attr = {
+    //     .name       = "task_imu",
+    //     .stack_size = 1024,
+    //     .priority   = osPriorityHigh
+    // };
+    // const osThreadAttr_t baro_attr = {
+    //     .name       = "task_baro",
+    //     .stack_size = 1024,
+    //     .priority   = osPriorityNormal
+    // };
+    // const osThreadAttr_t gps_attr = {
+    //     .name       = "task_gps",
+    //     .stack_size = 1024,
+    //     .priority   = osPriorityNormal
+    // };
+    // const osThreadAttr_t telem_attr = {
+    //     .name       = "task_telemetry",
+    //     .stack_size = 1024,
+    //     .priority   = osPriorityLow
+    // };
 
-    // create tasks
-    osThreadNew(task_imu,       NULL, &imu_attr);
-    osThreadNew(task_baro,      NULL, &baro_attr);
-    osThreadNew(task_gps,       NULL, &gps_attr);
-    osThreadNew(task_telemetry, NULL, &telem_attr);
+    // // create tasks
+    // osThreadNew(task_imu,       NULL, &imu_attr);
+    // osThreadNew(task_baro,      NULL, &baro_attr);
+    // osThreadNew(task_gps,       NULL, &gps_attr);
+    // osThreadNew(task_telemetry, NULL, &telem_attr);
+
+    rtosRunning = true;
+    while(1)
+    {
+        
+    }
 
 }
 
@@ -135,13 +164,16 @@ void task_imu(void *args)
         xQueueOverwrite(imu_queue, &meas);
         xSemaphoreGive(telem_semaphore);
 
-        vTaskDelay(pdMS_TO_TICKS(10));
+        meas.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+
+        vTaskDelay(pdMS_TO_TICKS(IMU_TASK_PERIOD));
     }
 }
 
 void task_gps(void *args)
 {
     gps_measurement_t meas;
+    gps_epoch_t gpsEpoch;
     while(1)
     {
         gps_process_pairing();
@@ -166,11 +198,15 @@ void task_gps(void *args)
                         meas.cov
                     );
                 }
+                meas.fix_type = pvtStatus;
                 meas.timestamp_ms = HAL_GetTick();
                 xQueueOverwrite(gps_queue, &meas);
             }
         }
-        vTaskDelay(pdMS_TO_TICKS(200));
+
+        meas.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+
+        vTaskDelay(pdMS_TO_TICKS(GPS_TASK_PERIOD));
     }
 }
 
@@ -186,7 +222,9 @@ void task_baro(void *args)
         meas.timestamp_ms = HAL_GetTick();
         xQueueOverwrite(baro_queue, &meas);
 
-        vTaskDelay(pdMS_TO_TICKS(20));
+        meas.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+
+        vTaskDelay(pdMS_TO_TICKS(BMP_TASK_PERIOD));
     }
 }
 

@@ -3,6 +3,7 @@
 
 extern I2C_HandleTypeDef hi2c4;
 
+static I2C_HandleTypeDef *bmp_i2c = &hi2c4;
 
 // BMP390 initialization function
 BMP_status_t BMP390_initialize(){
@@ -10,35 +11,32 @@ BMP_status_t BMP390_initialize(){
     // Note: Values being written to regs according to datasheet, pages 31 - 39
     uint8_t temp = 0;
     // Get chip id
-    uint8_t whoami = I2C_read(BMP_SLAVE_ADDR, 0x00);
-
-    if(whoami == BMP_CHIP_ID)
-        return BMP_OK;
-    else
+    uint8_t whoami = I2C_read(BMP_SLAVE_ADDR, 0x00, bmp_i2c);
+    if(whoami != BMP_CHIP_ID)
         return BMP_NOT_OK;
 
     // Power on to normal mode, start pressure and temp sensor
     temp = (1 << 4) | (1 << 5) | (1 << 1) | 1;
-    I2C_write(BMP_SLAVE_ADDR, 0x1B, temp);
+    I2C_write(BMP_SLAVE_ADDR, 0x1B, temp, bmp_i2c);
 
     // Set oversampling to standard
     temp = 0x00; // standard resolution oversampling x4 and tmep oversampling x1
-    I2C_write(BMP_SLAVE_ADDR, 0x1C, temp);
+    I2C_write(BMP_SLAVE_ADDR, 0x1C, temp, bmp_i2c);
 
     // Set ODR to max 200Hz
     temp = 0x00;
-    I2C_write(BMP_SLAVE_ADDR, 0x1D, temp);
+    I2C_write(BMP_SLAVE_ADDR, 0x1D, temp, bmp_i2c);
 
     // bypass IIR filter
     temp = 0x00;
-    I2C_write(BMP_SLAVE_ADDR, 0x1F, temp);
+    I2C_write(BMP_SLAVE_ADDR, 0x1F, temp, bmp_i2c);
 
     HAL_Delay(100);
 
     // get calib params for sensor from memory
     BMP390_get_calib_params();
 
-    return whoami;
+    return BMP_OK;
 }
 
 
@@ -46,7 +44,7 @@ BMP_status_t BMP390_initialize(){
 uint32_t BMP390_read_pres_int(){
     
     uint8_t buf[3];
-    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_PRES_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, BMP_I2C_COMM_TOUT);
+    HAL_I2C_Mem_Read(bmp_i2c, BMP_SLAVE_ADDR, BMP_PRES_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, BMP_I2C_COMM_TOUT);
     uint32_t raw = ((uint32_t)buf[2] << 16) | ((uint32_t)buf[1] << 8) | (uint32_t)buf[0];
     return raw;
 }
@@ -56,7 +54,7 @@ uint32_t BMP390_read_pres_int(){
 uint32_t BMP390_read_temp_int(){
     
     uint8_t buf[3];
-    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_TEMP_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, BMP_I2C_COMM_TOUT);
+    HAL_I2C_Mem_Read(bmp_i2c, BMP_SLAVE_ADDR, BMP_TEMP_DATA, I2C_MEMADD_SIZE_8BIT, buf, 3, BMP_I2C_COMM_TOUT);
     uint32_t raw = ((uint32_t)buf[2] << 16) | ((uint32_t)buf[1] << 8) | (uint32_t)buf[0];
     return raw;
 }
@@ -119,7 +117,7 @@ void BMP390_get_calib_params(){
 
     uint8_t buf[21];
     // Read calib parameter registers
-    HAL_I2C_Mem_Read(&hi2c1, BMP_SLAVE_ADDR, BMP_CALIB, I2C_MEMADD_SIZE_8BIT, buf, 21, BMP_I2C_COMM_TOUT);
+    HAL_I2C_Mem_Read(bmp_i2c, BMP_SLAVE_ADDR, BMP_CALIB, I2C_MEMADD_SIZE_8BIT, buf, 21, BMP_I2C_COMM_TOUT);
 
     // get all NVM_PARs and combine as described in datasheet, taking care to match signed/unsigned datatype
     uint16_t NVM_PAR_T1 = (buf[1] << 8) | buf[0];

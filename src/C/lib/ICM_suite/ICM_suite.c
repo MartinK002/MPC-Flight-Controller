@@ -16,10 +16,10 @@ ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     }
 
     switch (accelScale) {
-        case ICM_ACCEL_SCALE_2:  accel_scale_factor = 1/16384.0f; break;
-        case ICM_ACCEL_SCALE_4:  accel_scale_factor = 1/8192.0f;  break;
-        case ICM_ACCEL_SCALE_8:  accel_scale_factor = 1/4096.0f;  break;
-        case ICM_ACCEL_SCALE_16: accel_scale_factor = 1/2048.0f;  break;
+        case ICM_ACCEL_SCALE_2:  accel_scale_factor = 9.81f/16384.0f; break;
+        case ICM_ACCEL_SCALE_4:  accel_scale_factor = 9.81f/8192.0f;  break;
+        case ICM_ACCEL_SCALE_8:  accel_scale_factor = 9.81f/4096.0f;  break;
+        case ICM_ACCEL_SCALE_16: accel_scale_factor = 9.81f/2048.0f;  break;
     }
 
     // ICM20948 setup sequence
@@ -58,7 +58,7 @@ ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     HAL_Delay(5);
 
     // Step 6: Set gyro scale
-    SPI_write(ICM_GYRO_CONFIG_1, ICM_GYRO_SCALE_250);
+    SPI_write(ICM_GYRO_CONFIG_1, gyroScale);
     HAL_Delay(5);
 
     // Step 7: Disable accel low pass filter
@@ -67,7 +67,7 @@ ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
     HAL_Delay(5);
 
     // Step 8: Set accel full scale
-    SPI_write(ICM_ACCEL_CONFIG, ICM_ACCEL_SCALE_2);
+    SPI_write(ICM_ACCEL_CONFIG, accelScale);
     HAL_Delay(5);
 
 
@@ -150,8 +150,6 @@ ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
         return ICM_OK;
     else
         return ICM_NOT_OK;
-
-    return status;
 }
 
 void ICM_read_mag(float data[3]){
@@ -166,9 +164,9 @@ void ICM_read_mag(float data[3]){
 
     tx[0] = startReg;
 
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
+    HAL_GPIO_WritePin(IMU_CS_PORT, IMU_CS, GPIO_PIN_RESET);  // CS low
     HAL_SPI_TransmitReceive(&hspi1, tx, rx, 10, ICM_SPI_COMM_TOUT);
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
+    HAL_GPIO_WritePin(IMU_CS_PORT, IMU_CS, GPIO_PIN_SET);    // CS high
 
     uint8_t status1 = rx[1]; //10
     uint8_t status2 = rx[9]; //18
@@ -188,7 +186,7 @@ float ICM_read_gyro(uint8_t axis){
     int8_t low = SPI_read(axis + 1);
     
     int16_t rawReading = (int16_t)((high << 8) | low);
-    float realReading = ((float)rawReading)/gyro_scale_factor;
+    float realReading = ((float)rawReading)*gyro_scale_factor;
     return realReading;
 }
 
@@ -197,11 +195,11 @@ float ICM_read_accel(uint8_t axis){
     uint8_t low = SPI_read(axis + 1);
     
     int16_t rawReading = (int16_t)((high << 8) | low);
-    float realReading = ((float)rawReading)/accel_scale_factor;
+    float realReading = ((float)rawReading)*accel_scale_factor;
     return realReading;
 }
 
-void ICM_read_accel_gyro(volatile float data[6]) {
+void ICM_read_accel_gyro(float data[6]) {
     const uint8_t startReg = ICM_ACCEL_XOUT_H | 0x80; // MSB=1 for SPI read
     uint8_t tx[13];  // first byte is reg, rest are dummy bytes for reading
     uint8_t rx[13];
@@ -209,14 +207,13 @@ void ICM_read_accel_gyro(volatile float data[6]) {
     tx[0] = startReg;
     for (int i = 1; i < 13; i++) tx[i] = 0x00;
 
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
+    HAL_GPIO_WritePin(IMU_CS_PORT, IMU_CS, GPIO_PIN_RESET);  // CS low
     HAL_SPI_TransmitReceive(&hspi1, tx, rx, 13, ICM_SPI_COMM_TOUT);
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
+    HAL_GPIO_WritePin(IMU_CS_PORT, IMU_CS, GPIO_PIN_SET);    // CS high
 
-    // rx[1..12] now contains 12 bytes: gyro X/Y/Z and accel X/Y/Z
     for (int i = 0; i < 6; i++) {
-        int16_t raw = (int16_t)((rx[2*i + 1] << 8) | rx[2*i + 2]);
-        data[i] = (i < 3) ? raw * gyro_scale_factor : raw * accel_scale_factor;
+        int16_t raw = (int16_t)(((uint16_t)rx[2*i + 1] << 8) | rx[2*i + 2]);
+        data[i] = (i < 3) ? raw * accel_scale_factor : raw * gyro_scale_factor;
     }
 }
 
@@ -228,9 +225,9 @@ void ICM_read_accel_gyro_int(int16_t data[6]) {
     tx[0] = startReg;
     for (int i = 1; i < 13; i++) tx[i] = 0x00;
 
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_RESET);  // CS low
+    HAL_GPIO_WritePin(IMU_CS_PORT, IMU_CS, GPIO_PIN_RESET);  // CS low
     HAL_SPI_TransmitReceive(&hspi1, tx, rx, 13, ICM_SPI_COMM_TOUT);
-    HAL_GPIO_WritePin(GPIOA, IMU_CS, GPIO_PIN_SET);    // CS high
+    HAL_GPIO_WritePin(IMU_CS_PORT, IMU_CS, GPIO_PIN_SET);    // CS high
 
     // rx[1..12] now contains 12 bytes: gyro X/Y/Z and accel X/Y/Z
     for (int i = 0; i < 6; i++) {

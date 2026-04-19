@@ -6,7 +6,6 @@
 #include <stdbool.h>
 #include "pin_definitions.h"
 #include "SPI_suite.h"
-#include "I2C_suite.h"
 
 #define ICM_WHO_AM_I 0x00
 #define ICM_SPI_COMM_TOUT 500
@@ -74,7 +73,7 @@ ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale);
 float ICM_read_gyro(uint8_t axis);
 float ICM_read_accel(uint8_t axis);
 
-void ICM_read_accel_gyro(volatile float data[6]);
+void ICM_read_accel_gyro(float data[6]);
 void ICM_read_accel_gyro_int(int16_t data[6]);
 
 void ICM_read_mag(float data[3]);

@@ -410,7 +410,7 @@ gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED
 
 void gps_process_pairing(void)
 {
-    __disable_irq();
+    taskENTER_CRITICAL();
 
     if(staging.nav_valid && staging.cov_valid)
     {
@@ -444,20 +444,22 @@ void gps_process_pairing(void)
             }
         }
     }
-    __enable_irq();
+    taskEXIT_CRITICAL();
 }
 
 bool gps_get_epoch(gps_epoch_t *out)
 {
+    taskENTER_CRITICAL();
     if(!epoch_ready)
+    {
+        taskEXIT_CRITICAL();
         return false;
-
-    __disable_irq();
+    }
 
     *out = paired_epoch;
     epoch_ready = false;
 
-    __enable_irq();
+    taskEXIT_CRITICAL();
 
     return true;
 }

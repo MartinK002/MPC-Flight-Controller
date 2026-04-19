@@ -1,6 +1,10 @@
 #ifndef SYS_TSKS_H
 #define SYS_TSKS_H
 
+#include <stdint.h>
+#include <string.h>
+#include <stdbool.h>
+
 #include "EKF.h"
 #include "ICM_suite.h"
 #include "BMP390_suite.h"
@@ -12,9 +16,16 @@
 #include "queue.h"       // QueueHandle_t, xQueueCreate, xQueueSend etc
 #include "semphr.h"      // SemaphoreHandle_t, xSemaphoreCreateMutex etc
 #include "task.h"        // TaskHandle_t, vTaskDelay etc
-#include "timers.h"      // TimerHandle_t if you need software timers
+//#include "timers.h"      // TimerHandle_t if you need software timers
+
+// task period definitions in ms
+#define IMU_TASK_PERIOD 10
+#define BMP_TASK_PERIOD 20
+#define GPS_TASK_PERIOD 200
+#define MAG_TASK_PERIOD 12
 
 #define DIAG_SOF 0x7E
+
 
 typedef struct __attribute__((packed))
 {
@@ -35,6 +46,10 @@ typedef enum
     BMPData,
     GPSData,
     magData,
+    ICMStack,
+    BMPStack,
+    GPSStack,
+    magStack,
 } diag_msg_id;
 
 
@@ -42,11 +57,13 @@ typedef enum
 typedef struct __attribute__((packed)){
     uint32_t timestamp_ms;
     float IMUMeasurements[6];
+    uint32_t stack;
 } imu_measurement_t;
 
 typedef struct __attribute__((packed)){
     uint32_t timestamp_ms;
     float pressure;
+    uint32_t stack;
 } baro_measurement_t;
 
 typedef struct __attribute__((packed)){
@@ -55,11 +72,13 @@ typedef struct __attribute__((packed)){
     float velNED[3];
     float cov[12];
     uint8_t fix_type;
+    uint32_t stack;
 } gps_measurement_t;
 
 typedef struct __attribute__((packed)){
     uint32_t timestamp_ms;
     float mag[3];
+    uint32_t stack;
 } mag_measurement_t;
 
 
@@ -73,6 +92,7 @@ extern SemaphoreHandle_t telem_semaphore;
 extern SemaphoreHandle_t spi_mutex;
 extern SemaphoreHandle_t i2c1_mutex;
 extern SemaphoreHandle_t i2c2_mutex;
+extern SemaphoreHandle_t cdc_mutex;
 
 // system init
 void system_init(void);
