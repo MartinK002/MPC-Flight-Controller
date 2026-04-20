@@ -140,13 +140,22 @@ int main(void)
   MX_UART4_Init();
   MX_TIM4_Init();
   MX_USB_DEVICE_Init();
+  HAL_Delay(3000);
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */
 
   /* Init scheduler */
   osKernelInitialize();
-  system_init();
+  
+  const osThreadAttr_t init_attr = {
+        .name       = "task_init",
+        .stack_size = 2048,
+        .priority   = osPriorityHigh
+  };
+  osThreadNew(task_init, NULL, &init_attr);
+
+  osKernelStart();
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
   /* USER CODE END RTOS_MUTEX */
@@ -165,7 +174,7 @@ int main(void)
 
   /* Create the thread(s) */
   /* creation of defaultTask */
-  defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
+  //defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -176,7 +185,7 @@ int main(void)
   /* USER CODE END RTOS_EVENTS */
 
   /* Start scheduler */
-  osKernelStart();
+  //osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */
 

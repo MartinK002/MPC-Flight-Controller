@@ -8,6 +8,7 @@
 #include "EKF.h"
 #include "ICM_suite.h"
 #include "BMP390_suite.h"
+#include "LIS3MDL_suite.h"
 #include "gps_suite.h"
 #include "cmsis_os.h"
 #include "usbd_cdc_if.h"
@@ -98,6 +99,7 @@ extern SemaphoreHandle_t cdc_mutex;
 void system_init(void);
 
 // task functions
+void task_init(void *args);
 void task_imu(void *args);
 void task_baro(void *args);
 void task_gps(void *args);
