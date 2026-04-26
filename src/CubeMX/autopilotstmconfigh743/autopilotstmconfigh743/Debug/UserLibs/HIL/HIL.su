@@ -1,0 +1,2 @@
+../UserLibs/HIL/HIL.c:3:6:HIL_ParseEKF	40	static
+../UserLibs/HIL/HIL.c:40:6:HIL_SendControl	56	static

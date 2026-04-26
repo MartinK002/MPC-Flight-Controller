@@ -1,0 +1,7 @@
+../UserLibs/BMP390_suite/BMP390_suite.c:10:14:BMP390_initialize	16	static
+../UserLibs/BMP390_suite/BMP390_suite.c:45:10:BMP390_read_pres_int	32	static
+../UserLibs/BMP390_suite/BMP390_suite.c:55:10:BMP390_read_temp_int	32	static
+../UserLibs/BMP390_suite/BMP390_suite.c:65:14:BMP390_compensate_temperature	24	static
+../UserLibs/BMP390_suite/BMP390_suite.c:75:14:BMP390_compensate_pressure	48	static
+../UserLibs/BMP390_suite/BMP390_suite.c:104:7:BMP390_read_pres	24	static
+../UserLibs/BMP390_suite/BMP390_suite.c:117:6:BMP390_get_calib_params	72	static

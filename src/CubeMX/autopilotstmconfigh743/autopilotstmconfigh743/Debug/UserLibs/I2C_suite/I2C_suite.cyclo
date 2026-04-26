@@ -1,0 +1,2 @@
+../UserLibs/I2C_suite/I2C_suite.c:3:9:I2C_read	1
+../UserLibs/I2C_suite/I2C_suite.c:8:6:I2C_write	1

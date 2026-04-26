@@ -1,0 +1,13 @@
+../UserLibs/MATOPS/matops.c:5:17:mat_addsub	40	static
+../UserLibs/MATOPS/matops.c:33:17:mat_mul	40	static
+../UserLibs/MATOPS/matops.c:74:17:dot_prod	32	static
+../UserLibs/MATOPS/matops.c:105:17:cross_prod	24	static
+../UserLibs/MATOPS/matops.c:122:17:norm2	32	static
+../UserLibs/MATOPS/matops.c:147:17:norm_vec	40	static
+../UserLibs/MATOPS/matops.c:182:17:mat_transpose	32	static
+../UserLibs/MATOPS/matops.c:208:17:cholesky	56	static
+../UserLibs/MATOPS/matops.c:253:17:quat_to_eul	56	static
+../UserLibs/MATOPS/matops.c:287:17:mat_scale	40	static
+../UserLibs/MATOPS/matops.c:312:24:quat_mul	80	static
+../UserLibs/MATOPS/matops.c:344:17:qr_givens	72	static
+../UserLibs/MATOPS/matops.c:387:17:choleskyUpper	64	static

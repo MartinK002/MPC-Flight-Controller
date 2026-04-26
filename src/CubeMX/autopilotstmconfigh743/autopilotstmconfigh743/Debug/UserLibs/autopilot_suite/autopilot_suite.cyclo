@@ -1,0 +1,7 @@
+../UserLibs/autopilot_suite/autopilot_suite.c:12:21:clampf	3
+../UserLibs/autopilot_suite/autopilot_suite.c:20:21:dot2	1
+../UserLibs/autopilot_suite/autopilot_suite.c:25:21:smallnorm2	1
+../UserLibs/autopilot_suite/autopilot_suite.c:30:20:add2	1
+../UserLibs/autopilot_suite/autopilot_suite.c:36:20:sub2	1
+../UserLibs/autopilot_suite/autopilot_suite.c:45:10:cascade_controller	21
+../UserLibs/autopilot_suite/autopilot_suite.c:178:10:L1_guidance	29

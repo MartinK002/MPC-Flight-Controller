@@ -1,0 +1,8 @@
+../UserLibs/system_tasks/system_tasks.c:20:16:checksum	2
+../UserLibs/system_tasks/system_tasks.c:29:13:send_diag_msg	2
+../UserLibs/system_tasks/system_tasks.c:58:6:task_init	3
+../UserLibs/system_tasks/system_tasks.c:154:6:task_imu	1
+../UserLibs/system_tasks/system_tasks.c:174:6:task_gps	4
+../UserLibs/system_tasks/system_tasks.c:215:6:task_baro	1
+../UserLibs/system_tasks/system_tasks.c:234:6:task_mag	1
+../UserLibs/system_tasks/system_tasks.c:253:6:task_telemetry	5

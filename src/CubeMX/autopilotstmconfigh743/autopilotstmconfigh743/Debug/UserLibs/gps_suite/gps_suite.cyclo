@@ -1,0 +1,8 @@
+../UserLibs/gps_suite/gps_suite.c:17:6:gps_uart_dma_config	17
+../UserLibs/gps_suite/gps_suite.c:42:6:HAL_UARTEx_RxEventCallback	25
+../UserLibs/gps_suite/gps_suite.c:81:6:ubx_parse_byte	23
+../UserLibs/gps_suite/gps_suite.c:203:16:gps_get_cov_matrix_from_nav_cov	10
+../UserLibs/gps_suite/gps_suite.c:256:16:gps_get_cov_matrix_from_nav_pvt	9
+../UserLibs/gps_suite/gps_suite.c:340:16:gps_get_nav_data	7
+../UserLibs/gps_suite/gps_suite.c:428:6:gps_process_pairing	6
+../UserLibs/gps_suite/gps_suite.c:467:6:gps_get_epoch	2
