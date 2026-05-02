@@ -9,6 +9,7 @@
 #include "ICM_suite.h"
 #include "BMP390_suite.h"
 #include "LIS3MDL_suite.h"
+#include "matops.h"
 #include "gps_suite.h"
 #include "cmsis_os.h"
 #include "usbd_cdc_if.h"
@@ -20,13 +21,18 @@
 //#include "timers.h"      // TimerHandle_t if you need software timers
 
 // task period definitions in ms
-#define IMU_TASK_PERIOD 10
+#define IMU_TASK_PERIOD EKF_DISC_PERIOD
 #define BMP_TASK_PERIOD 20
 #define GPS_TASK_PERIOD 200
 #define MAG_TASK_PERIOD 12
 
 #define DIAG_SOF 0x7E
 
+// debug msg select
+#define IMU_MSG 0U
+#define BMP_MSG 0U
+#define MAG_MSG 1U
+#define GPS_MSG 0U
 
 typedef struct __attribute__((packed))
 {
@@ -115,5 +121,9 @@ void task_baro(void *args);
 void task_gps(void *args);
 void task_mag(void *args);
 void task_telemetry(void *args);
+
+
+// misc functions
+void set_up_nav_estimator(void *x_hat0);
 
 #endif

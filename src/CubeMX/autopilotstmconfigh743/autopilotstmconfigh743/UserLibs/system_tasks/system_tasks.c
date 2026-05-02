@@ -15,7 +15,9 @@ SemaphoreHandle_t cdc_mutex = NULL;
 
 static bool rtosRunning = false;
 
-uint32_t IMUStackData, magStackData, BMPStackData, gpsStackData, USBStackData;
+// debug vars
+uint32_t IMUcnt, BMPcnt, magcnt, gpscnt;
+uint32_t IMUStackData, magStackData, BMPStackData, gpsStackData, USBStackData, USBMinStackData = UINT32_MAX;
 
 static uint8_t checksum(uint8_t *data, uint8_t len) 
 {
@@ -52,6 +54,40 @@ static void send_diag_msg(diag_msg_id msgID, uint8_t *payload, uint8_t numBytes)
     else
     {
         CDC_Transmit_FS(tx, sizeof(tx));
+    }
+}
+
+static void form_quat_from_basis(float r[3],
+								 float u[3],
+								 float f[3],
+								 float q[4])
+{
+    float trace = r[0] + u[1] + f[2];
+
+    if (trace > 0.0f) {
+        float s = 0.5f / sqrtf(trace + 1.0f);
+        q[0] = 0.25f / s;
+        q[1] = (u[2] - f[1]) * s;
+        q[2] = (f[0] - r[2]) * s;
+        q[3] = (r[1] - u[0]) * s;
+    } else if (r[0] > u[1] && r[0] > f[2]) {
+        float s = 2.0f * sqrtf(1.0f + r[0] - u[1] - f[2]);
+        q[0] = (u[2] - f[1]) / s;
+        q[1] = 0.25f * s;
+        q[2] = (u[0] + r[1]) / s;
+        q[3] = (f[0] + r[2]) / s;
+    } else if (u[1] > f[2]) {
+        float s = 2.0f * sqrtf(1.0f + u[1] - r[0] - f[2]);
+        q[0] = (f[0] - r[2]) / s;
+        q[1] = (u[0] + r[1]) / s;
+        q[2] = 0.25f * s;
+        q[3] = (u[2] + f[1]) / s;
+    } else {
+        float s = 2.0f * sqrtf(1.0f + f[2] - r[0] - u[1]);
+        q[0] = (r[1] - u[0]) / s;
+        q[1] = (f[0] + r[2]) / s;
+        q[2] = (u[2] + f[1]) / s;
+        q[3] = 0.25f * s;
     }
 }
 
@@ -115,12 +151,12 @@ void task_init(void *args)
         // task attributes
     const osThreadAttr_t imu_attr = {
         .name       = "task_imu",
-        .stack_size = 1024,
+        .stack_size = 768,
         .priority   = osPriorityHigh
     };
     const osThreadAttr_t baro_attr = {
         .name       = "task_baro",
-        .stack_size = 1024,
+        .stack_size = 768,
         .priority   = osPriorityNormal
     };
     const osThreadAttr_t gps_attr = {
@@ -130,7 +166,7 @@ void task_init(void *args)
     };
     const osThreadAttr_t mag_attr = {
         .name       = "task_mag",
-        .stack_size = 1024,
+        .stack_size = 768,
         .priority   = osPriorityNormal
     };
     const osThreadAttr_t telem_attr = {
@@ -262,22 +298,73 @@ void task_telemetry(void *args)
         xSemaphoreTake(telem_semaphore, portMAX_DELAY);
 
         // send whatever is available, non blocking receives
+#if IMU_MSG == 1
         if(xQueuePeek(imu_queue, &imu_meas, 0) == pdTRUE)
         {
             send_diag_msg(ICMData, (uint8_t*)&imu_meas, sizeof(imu_meas));
+            IMUcnt++;
         }
+#endif
+#if BMP_MSG == 1
         if(xQueuePeek(baro_queue, &baro_meas, 0) == pdTRUE)
         {
             send_diag_msg(BMPData, (uint8_t*)&baro_meas, sizeof(baro_meas));
+            BMPcnt++;
         }
+#endif
+#if MAG_MSG == 1
         if(xQueuePeek(mag_queue, &mag_meas, 0) == pdTRUE)
         {
             send_diag_msg(magData, (uint8_t*)&mag_meas, sizeof(mag_meas));
+            magcnt++;
         }
+#endif
+#if GPS_MSG == 1
         if(xQueuePeek(gps_queue, &gps_meas, 0) == pdTRUE)
         {
             send_diag_msg(GPSData, (uint8_t*)&gps_meas, sizeof(gps_meas));
+            gpscnt++;
         }
+#endif
         
+        USBStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+        if(USBStackData < USBMinStackData)
+        	USBMinStackData = USBStackData;
+
     }
+}
+
+
+void form_initial_orientation(float *q)
+{
+	float IMUData[6];
+	float magVector[3];
+
+	ICM_read_accel_gyro(IMUData);
+	HAL_Delay(10);
+	LIS3MDL_read(magVector);
+
+
+	float reciprocal = 1.0f / sqrtf(IMUData[0]*IMUData[0] + IMUData[1]*IMUData[1] + IMUData[2]*IMUData[2]);
+	float downVec[3] = { IMUData[0] * reciprocal,
+						 IMUData[1] * reciprocal,
+						 IMUData[2] * reciprocal };
+
+
+	reciprocal = 1.0f / sqrtf(magVector[0]*magVector[0] + magVector[1]*magVector[1]);
+	float magNorthVec[3] = { magVector[0] * reciprocal,
+						     magVector[1] * reciprocal,
+									     0.0f };
+	float northVec[3];
+	float rotMat[9] = { cos(-MAG_DECLINATION), -sin(-MAG_DECLINATION), 0,
+						sin(-MAG_DECLINATION), cos(-MAG_DECLINATION), 0,
+						0,	0,	1 };
+
+	mat_mul(rotMat, magNorthVec, northVec, 3, 3, 3, 1);
+
+	float eastVec[3];
+	cross_prod(downVec, northVec, eastVec);
+
+	form_quat_from_basis(northVec, eastVec, downVec, q);
+
 }

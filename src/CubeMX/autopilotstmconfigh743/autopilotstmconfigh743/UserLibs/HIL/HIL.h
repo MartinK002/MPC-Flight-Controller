@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "usb_device.h"
-
+#include "usbd_cdc_if.h"
 
 #define SOF 0xAA
 #define TYPE_EKF  0x01

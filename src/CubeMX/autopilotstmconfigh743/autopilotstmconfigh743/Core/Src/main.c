@@ -94,6 +94,7 @@ void StartDefaultTask(void *argument);
   */
 
 extern uint32_t IMUStackData, magStackData, BMPStackData, gpsStackData, USBStackData;
+extern USBD_HandleTypeDef hUsbDeviceFS;
 int main(void)
 {
 
@@ -144,6 +145,8 @@ int main(void)
 
   /* USER CODE BEGIN 2 */
   MX_USB_DEVICE_Init();
+  HAL_Delay(3000);
+
   /* USER CODE END 2 */
 
   /* Init scheduler */

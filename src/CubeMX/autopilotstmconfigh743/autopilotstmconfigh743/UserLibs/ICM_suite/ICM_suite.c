@@ -9,17 +9,17 @@ ICM_status_t ICM_initialize(uint8_t gyroScale, uint8_t accelScale) {
 
     // Note: Conversion constants defined in datasheet for conversion to unit earth accelerations g = 9.81 m/s^2
     switch (gyroScale) {
-        case ICM_GYRO_SCALE_250:  gyro_scale_factor = 1/131.0f; break;
-        case ICM_GYRO_SCALE_500:  gyro_scale_factor = 1/65.5f;  break;
-        case ICM_GYRO_SCALE_1000: gyro_scale_factor = 1/32.8f;  break;
-        case ICM_GYRO_SCALE_2000: gyro_scale_factor = 1/16.4f;  break;
+        case ICM_GYRO_SCALE_250:  gyro_scale_factor = DEGREE_TO_RAD/131.0f; break;
+        case ICM_GYRO_SCALE_500:  gyro_scale_factor = DEGREE_TO_RAD/65.5f;  break;
+        case ICM_GYRO_SCALE_1000: gyro_scale_factor = DEGREE_TO_RAD/32.8f;  break;
+        case ICM_GYRO_SCALE_2000: gyro_scale_factor = DEGREE_TO_RAD/16.4f;  break;
     }
 
     switch (accelScale) {
-        case ICM_ACCEL_SCALE_2:  accel_scale_factor = 9.81f/16384.0f; break;
-        case ICM_ACCEL_SCALE_4:  accel_scale_factor = 9.81f/8192.0f;  break;
-        case ICM_ACCEL_SCALE_8:  accel_scale_factor = 9.81f/4096.0f;  break;
-        case ICM_ACCEL_SCALE_16: accel_scale_factor = 9.81f/2048.0f;  break;
+        case ICM_ACCEL_SCALE_2:  accel_scale_factor = ACCEL_GRAV/16384.0f; break;
+        case ICM_ACCEL_SCALE_4:  accel_scale_factor = ACCEL_GRAV/8192.0f;  break;
+        case ICM_ACCEL_SCALE_8:  accel_scale_factor = ACCEL_GRAV/4096.0f;  break;
+        case ICM_ACCEL_SCALE_16: accel_scale_factor = ACCEL_GRAV/2048.0f;  break;
     }
 
     // ICM20948 setup sequence
@@ -215,6 +215,12 @@ void ICM_read_accel_gyro(float data[6]) {
         int16_t raw = (int16_t)(((uint16_t)rx[2*i + 1] << 8) | rx[2*i + 2]);
         data[i] = (i < 3) ? raw * accel_scale_factor : raw * gyro_scale_factor;
     }
+
+    // switch data to FRD frame
+    data[1] = -data[1];
+    data[2] = -data[2];
+    data[4] = -data[4];
+    data[5] = -data[5];
 }
 
 void ICM_read_accel_gyro_int(int16_t data[6]) {

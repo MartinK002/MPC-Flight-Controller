@@ -11,8 +11,8 @@ mag_status_t LIS3MDL_init(uint8_t odr, uint8_t scale)
 {
     switch (scale)
     {
-        case(MAG_SCALE_4G): mag_scale_factor = 1/6842.0f; break;
-        case(MAG_SCALE_8G): mag_scale_factor = 1/3421.0f; break;
+        case(MAG_SCALE_4G):  mag_scale_factor = 1/6842.0f; break;
+        case(MAG_SCALE_8G):  mag_scale_factor = 1/3421.0f; break;
         case(MAG_SCALE_12G): mag_scale_factor = 1/2281.0f; break;
         case(MAG_SCALE_16G): mag_scale_factor = 1/1711.0f; break;
     }

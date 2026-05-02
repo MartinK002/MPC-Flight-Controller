@@ -116,36 +116,18 @@
 #define EKF_SR_MAG_MEAS_DIM 3U
 #define EKF_SR_BARO_MEAS_DIM 1U
 #define EKF_SR_MAX_MEAS_DIM EKF_SR_GPS_MEAS_DIM
+#define EKF_SR_GPS_MEAS_DIM_2D 2U
 
 
 // enum definitions
 typedef enum
 {
-    EKF_OK = 1,
-    EKF_OK_NO_MEAS_UPDATE = 2,
-    EKF_ERR = -1,
-    EKF_ERR_CHOL_FAILED = -2,
-    EKF_ERR_DEFAULT_IN_INNOVATION = -3,
+    EKF_OK,
+    EKF_OK_NO_MEAS_UPDATE,
+    EKF_ERR,
+    EKF_ERR_CHOL_FAILED,
+    EKF_ERR_DEFAULT_IN_INNOVATION,
 } EKF_status_enum;
-
-typedef enum
-{
-    EKF_OK_NO_MEAS = -1,
-    EKF_MEAS_GPS = 0,
-    EKF_MEAS_MAG = 1,
-    EKF_MEAS_BARO = 2,
-    
-} EKF_measurement_type;
-
-// struct definitions
-typedef struct
-{
-    float y[EKF_MAX_MEAS_DIM];              // value vector of measurement
-    EKF_measurement_type measurementType;   // measurement type
-    size_t dim;                             // dimension of y (how many elements aren't padding)
-    bool measurementAvailable;
-
-} EKF_measurement;
 
 
 typedef struct  // for storing like terms in jacobian and state prop functions to save compute
@@ -161,11 +143,13 @@ typedef struct  // for storing like terms in jacobian and state prop functions t
 // SR EKF
 typedef enum
 {
-    EKF_SR_OK_NO_MEAS = -1,
-    EKF_SR_MEAS_GPS_P = 0,
-    EKF_SR_MEAS_GPS_V = 1,
-    EKF_SR_MEAS_MAG = 2,
-    EKF_SR_MEAS_BARO = 3,
+    EKF_SR_OK_NO_MEAS,
+    EKF_SR_MEAS_GPS_P,
+    EKF_SR_MEAS_GPS_V,
+	EKF_SR_MEAS_GPS_P_2D,
+	EKF_SR_MEAS_GPS_V_2D,
+    EKF_SR_MEAS_MAG,
+    EKF_SR_MEAS_BARO,
     
 } EKF_measurement_type_SR;
 
@@ -176,39 +160,13 @@ typedef struct
     EKF_measurement_type_SR measurementType;   // measurement type
     size_t dim;                             // dimension of y (how many elements aren't padding)
     bool measurementAvailable;
-    float R[EKF_SR_MAX_MEAS_DIM * EKF_SR_MAX_MEAS_DIM];
+    float R[EKF_SR_MAX_MEAS_DIM * EKF_SR_MAX_MEAS_DIM];	// root for all except GPS measurements
 
 } EKF_measurement_SR;
 
 
 
 // FUNCTIONS
-
-// general EKF wrapper to be called in RTOS task
-EKF_status_enum EKF_wrapper(const bool initialize,
-                            const float *x_hat_init,
-                            const float *P_init,
-                            const float *IMUMeasurements,
-                            const EKF_measurement *measurements,
-                            const size_t numMeasurements,
-                            float *x_hatNew,
-                            float *PNew);
-
-// propagate ekf one step
-EKF_status_enum EKF_propagate(const float *x_hat0, 
-                              const float *P0, 
-                              const float *IMUMeasurements, 
-                              float *x_hatNew, 
-                              float *PNew);
-
-// correct states based on measurements
-EKF_status_enum EKF_innovate(const float *x_hat0, 
-                             const float *P0,
-                             const EKF_measurement *singleMeasurement,
-                             float *x_hatNew, 
-                             float *PNew);
-
-
 // SREKF STUFF
 EKF_status_enum EKF_wrapper_SR(const bool initialize,
                                const float *x_hat_init,

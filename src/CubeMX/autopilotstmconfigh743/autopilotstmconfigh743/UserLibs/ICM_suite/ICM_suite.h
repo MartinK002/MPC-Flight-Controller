@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include "pin_definitions.h"
 #include "SPI_suite.h"
+#include "global_constants.h"
 
 #define ICM_WHO_AM_I 0x00
 #define ICM_SPI_COMM_TOUT 500
