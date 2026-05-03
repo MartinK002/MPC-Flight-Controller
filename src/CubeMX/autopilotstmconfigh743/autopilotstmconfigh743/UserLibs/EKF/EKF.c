@@ -2,8 +2,29 @@
 #define DWT_CYCCNT (*(volatile uint32_t*)0xE0001004)
 
 
-float x0[EKF_NUM_NOM_STATES] = {0};
-float S0[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+/* Estimator parameters */
+static float x0[EKF_NUM_NOM_STATES] = {0};
+static float S0[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+
+void EKF_set_state_vector(const float *x_set)
+{
+	memcpy(x0, x_set, sizeof(x0));
+}
+
+void EKF_set_root_cov_matrix(const float *S_set)
+{
+	memcpy(S0, S_set, sizeof(S0));
+}
+
+void EKF_get_state_vector(float *x_get)
+{
+	memcpy(x_get, x0, sizeof(x0));
+}
+
+void EKF_get_root_cov_matrix(float *S_get)
+{
+	memcpy(S_get, S0, sizeof(S0));
+}
 
 // conventions:
 // every covariance matrix (process or measurement noise) is set up as the root covariance matrix, except the gps measurement
@@ -505,58 +526,6 @@ static inline void EKF_precompute_attitude_cache(const float *x_hat0,
     c->r32 = q2q3 + q0q1;
     c->r33 = 1.0f - (q1q1 + q2q2);
 
-    return;
-}
-
-
-static inline void update_states(const float *x_hat0,
-                                 const float *r,
-                                 const float *K,
-                                 const size_t measDim,
-                                 float *x_hatNew)
-{
-    mat_op_err_enum merr;
-
-    // deltaX = K*r
-    // we dont use mat_mul because r is padded to max dimension
-    float deltaX[EKF_NUM_ERR_STATES] = {0};
-    for (size_t row = 0; row < EKF_NUM_ERR_STATES; row++)
-    {
-        float acc = 0.0f;
-        for (size_t k = 0; k < measDim; k++)
-        {
-            acc += K[IDX(row, k, measDim)] * r[k];
-        }
-        deltaX[row] = acc;
-    }
-       
-    // update pos and vel
-    for(size_t i = EKF_POS_X; i < EKF_VEL_Z + 1; i++)
-        x_hatNew[i] = x_hat0[i] + deltaX[i];
-    
-    
-    // update quaternion
-    float qOld[4];
-    for(size_t i = 0; i < 4; i++)
-        qOld[i] = x_hat0[i + EKF_Q_0];
-    
-    float qInnov[4];
-    qInnov[0] = 1.0f;
-    for(size_t i = 1; i < 4; i++)
-        qInnov[i] = 0.5f * deltaX[i+5];     // err quat (6:8)
-    
-    float qNew[4];
-    merr = quat_mul(qOld, qInnov, qNew);
-
-    for(size_t i = 0; i < 4; i++)
-        x_hatNew[i + EKF_Q_0] = qNew[i];
-    
-    
-    // update biases
-    for(size_t i = EKF_BA_X; i < EKF_NUM_NOM_STATES; i++)
-        x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
-    
-    (void)merr;
     return;
 }
 
@@ -1447,7 +1416,7 @@ static inline void update_states_SR(const float *x_hat0,
 }
 
 // nz_rows and nz_cols are the row and column indices of the nonzero
-static inline void propagate_cov_SR(float *B,
+static inline void propagate_cov_SR(float * restrict B,
                                     const size_t Brows,
                                     const size_t Bcols,
                                     const size_t nz_row_start,
@@ -1455,30 +1424,47 @@ static inline void propagate_cov_SR(float *B,
                                     const size_t nz_col_start,
                                     const size_t nz_col_end)
 {
+    (void)Brows;
+
     for (size_t j = nz_col_start; j <= nz_col_end; j++)
     {
-        size_t r_pivot = j;
+        float * restrict row_pivot = B + j * Bcols;
+
         for (int r_target = (int)nz_row_end; r_target >= (int)nz_row_start; r_target--)
         {
-            if ((size_t)r_target <= j) continue;  // skip diagonal and above
-            float a = B[IDX(r_pivot,  j, Bcols)];
-            float b = B[IDX(r_target, j, Bcols)];
+            if ((size_t)r_target <= j) continue;
+
+            float * restrict row_target = B + r_target * Bcols;
+
+            float a = row_pivot[j];
+            float b = row_target[j];
+
             if (fabsf(b) < 1e-7f * fabsf(a) || (fabsf(a) < 1e-12f && fabsf(b) < 1e-12f))
                 continue;
-            float r = sqrtf(a*a + b*b);
-            float oneOverR = 1.0f / r;
+
+            float oneOverR = 1.0f / sqrtf(a*a + b*b);
             float c =  a * oneOverR;
             float s = -b * oneOverR;
-            for (size_t k = j; k < Bcols; k++)
+
+            float * restrict pu = row_pivot  + j;
+            float * restrict pl = row_target + j;
+            size_t len = Bcols - j;
+
+            for (size_t k = 0; k < len; k++)
             {
-                float t1 = B[IDX(r_pivot,  k, Bcols)];
-                float t2 = B[IDX(r_target, k, Bcols)];
-                B[IDX(r_pivot,  k, Bcols)] =  c * t1 - s * t2;
-                B[IDX(r_target, k, Bcols)] =  s * t1 + c * t2;
+                float t1 = pu[k];
+                float t2 = pl[k];
+                pu[k] =  c * t1 - s * t2;
+                pl[k] =  s * t1 + c * t2;
             }
         }
-        if (B[IDX(j, j, Bcols)] < 0.0f)
-            for (size_t k = j; k < Bcols; k++)
-                B[IDX(j, k, Bcols)] = -B[IDX(j, k, Bcols)];
+
+        if (row_pivot[j] < 0.0f)
+        {
+            float * restrict row_diag = row_pivot + j;
+            size_t len = Bcols - j;
+            for (size_t k = 0; k < len; k++)
+                row_diag[k] = -row_diag[k];
+        }
     }
 }

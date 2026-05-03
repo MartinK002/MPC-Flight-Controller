@@ -9,5 +9,5 @@
 ../UserLibs/MATOPS/matops.c:253:17:quat_to_eul	56	static
 ../UserLibs/MATOPS/matops.c:287:17:mat_scale	40	static
 ../UserLibs/MATOPS/matops.c:312:24:quat_mul	80	static
-../UserLibs/MATOPS/matops.c:344:17:qr_givens	72	static
-../UserLibs/MATOPS/matops.c:387:17:choleskyUpper	64	static
+../UserLibs/MATOPS/matops.c:344:17:qr_givens	96	static
+../UserLibs/MATOPS/matops.c:394:17:choleskyUpper	64	static

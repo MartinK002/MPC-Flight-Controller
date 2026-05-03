@@ -10,4 +10,4 @@
 ../UserLibs/MATOPS/matops.c:287:17:mat_scale	7
 ../UserLibs/MATOPS/matops.c:312:24:quat_mul	5
 ../UserLibs/MATOPS/matops.c:344:17:qr_givens	10
-../UserLibs/MATOPS/matops.c:387:17:choleskyUpper	12
+../UserLibs/MATOPS/matops.c:394:17:choleskyUpper	12

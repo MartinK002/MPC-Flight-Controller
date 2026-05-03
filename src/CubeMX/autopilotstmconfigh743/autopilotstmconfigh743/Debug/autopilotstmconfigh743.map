@@ -2124,6 +2124,14 @@ Discarded input sections
  .bss           0x00000000        0x0 ./UserLibs/EKF/EKF.o
  .bss.x0        0x00000000       0x50 ./UserLibs/EKF/EKF.o
  .bss.S0        0x00000000      0x5a4 ./UserLibs/EKF/EKF.o
+ .text.EKF_set_state_vector
+                0x00000000       0x20 ./UserLibs/EKF/EKF.o
+ .text.EKF_set_root_cov_matrix
+                0x00000000       0x20 ./UserLibs/EKF/EKF.o
+ .text.EKF_get_state_vector
+                0x00000000       0x20 ./UserLibs/EKF/EKF.o
+ .text.EKF_get_root_cov_matrix
+                0x00000000       0x20 ./UserLibs/EKF/EKF.o
  .rodata.rootR_baro
                 0x00000000        0x4 ./UserLibs/EKF/EKF.o
  .rodata.rootR_mag
@@ -2183,19 +2191,19 @@ Discarded input sections
  .text.update_states_SR
                 0x00000000      0x2d2 ./UserLibs/EKF/EKF.o
  .text.propagate_cov_SR
-                0x00000000      0x238 ./UserLibs/EKF/EKF.o
+                0x00000000      0x228 ./UserLibs/EKF/EKF.o
  .bss.x_hat0.1  0x00000000       0x50 ./UserLibs/EKF/EKF.o
  .bss.S0.0      0x00000000      0x5a4 ./UserLibs/EKF/EKF.o
- .debug_info    0x00000000     0x2194 ./UserLibs/EKF/EKF.o
- .debug_abbrev  0x00000000      0x220 ./UserLibs/EKF/EKF.o
+ .debug_info    0x00000000     0x227d ./UserLibs/EKF/EKF.o
+ .debug_abbrev  0x00000000      0x26a ./UserLibs/EKF/EKF.o
  .debug_aranges
-                0x00000000       0x98 ./UserLibs/EKF/EKF.o
+                0x00000000       0xb8 ./UserLibs/EKF/EKF.o
  .debug_rnglists
-                0x00000000       0x7d ./UserLibs/EKF/EKF.o
- .debug_line    0x00000000     0x15e4 ./UserLibs/EKF/EKF.o
- .debug_str     0x00000000      0x993 ./UserLibs/EKF/EKF.o
+                0x00000000       0x95 ./UserLibs/EKF/EKF.o
+ .debug_line    0x00000000     0x1652 ./UserLibs/EKF/EKF.o
+ .debug_str     0x00000000      0xa1b ./UserLibs/EKF/EKF.o
  .comment       0x00000000       0x44 ./UserLibs/EKF/EKF.o
- .debug_frame   0x00000000      0x2c0 ./UserLibs/EKF/EKF.o
+ .debug_frame   0x00000000      0x350 ./UserLibs/EKF/EKF.o
  .ARM.attributes
                 0x00000000       0x2e ./UserLibs/EKF/EKF.o
  .text          0x00000000        0x0 ./UserLibs/HIL/HIL.o
@@ -2258,17 +2266,17 @@ Discarded input sections
  .text.quat_mul
                 0x00000000      0x18a ./UserLibs/MATOPS/matops.o
  .text.qr_givens
-                0x00000000      0x238 ./UserLibs/MATOPS/matops.o
+                0x00000000      0x234 ./UserLibs/MATOPS/matops.o
  .text.choleskyUpper
                 0x00000000      0x1f8 ./UserLibs/MATOPS/matops.o
- .debug_info    0x00000000      0x9d1 ./UserLibs/MATOPS/matops.o
- .debug_abbrev  0x00000000      0x1d0 ./UserLibs/MATOPS/matops.o
+ .debug_info    0x00000000      0xa40 ./UserLibs/MATOPS/matops.o
+ .debug_abbrev  0x00000000      0x1d7 ./UserLibs/MATOPS/matops.o
  .debug_aranges
                 0x00000000       0x80 ./UserLibs/MATOPS/matops.o
  .debug_rnglists
                 0x00000000       0x67 ./UserLibs/MATOPS/matops.o
- .debug_line    0x00000000      0xa82 ./UserLibs/MATOPS/matops.o
- .debug_str     0x00000000      0x3e9 ./UserLibs/MATOPS/matops.o
+ .debug_line    0x00000000      0xa99 ./UserLibs/MATOPS/matops.o
+ .debug_str     0x00000000      0x406 ./UserLibs/MATOPS/matops.o
  .comment       0x00000000       0x44 ./UserLibs/MATOPS/matops.o
  .debug_frame   0x00000000      0x214 ./UserLibs/MATOPS/matops.o
  .ARM.attributes

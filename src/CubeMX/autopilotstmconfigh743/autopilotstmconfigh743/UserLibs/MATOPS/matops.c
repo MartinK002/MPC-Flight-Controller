@@ -341,7 +341,9 @@ inline mat_op_err_enum quat_mul(const float *q1,
 }
 
 
-mat_op_err_enum qr_givens(float *A, size_t rows, size_t cols)
+mat_op_err_enum qr_givens(float * restrict A,
+                          size_t rows,
+                          size_t cols)
 {
     if(!A)
         return MATH_ERR_NULL_PTR;
@@ -350,36 +352,41 @@ mat_op_err_enum qr_givens(float *A, size_t rows, size_t cols)
     {
         for(size_t i = rows - 1; i > j; i--)
         {
-            float a = A[IDX(i-1,j,cols)];
-            float b = A[IDX(i,j,cols)];
+
+            float * restrict row_upper = A + (i-1) * cols;
+            float * restrict row_lower = A + i * cols;
+
+            float a = row_upper[j];
+            float b = row_lower[j];
 
             if(fabsf(b) < 1e-7f * fabsf(a) || (fabsf(a) < 1e-12f && fabsf(b) < 1e-12f))
                 continue;
 
-            float r = sqrtf(a*a + b*b);
+            float oneOverr = 1.0f / sqrtf(a*a + b*b);
+            float c        =  a * oneOverr;
+            float s        = -b * oneOverr;
 
-            float oneOverr = 1.0f/r;
-            float c = a * oneOverr;
-            float s = -b * oneOverr;
+            float * restrict pu = row_upper + j;
+            float * restrict pl = row_lower + j;
+            size_t len = cols - j;
 
-            for(size_t k = j; k < cols; k++)
+            for(size_t k = 0; k < len; k++)
             {
-                float t1 = A[IDX(i-1,k,cols)];
-                float t2 = A[IDX(i,k,cols)];
-
-                A[IDX(i-1,k,cols)] = c*t1 - s*t2;
-                A[IDX(i,k,cols)]   = s*t1 + c*t2;
+                float t1 = pu[k];
+                float t2 = pl[k];
+                pu[k] =  c * t1 - s * t2;
+                pl[k] =  s * t1 + c * t2;
             }
         }
 
-        if(A[IDX(j,j,cols)] < 0.0f)
+        if(A[IDX(j, j, cols)] < 0.0f)
         {
-            for(size_t k=j;k<cols;k++)
-                A[IDX(j,k,cols)] = -A[IDX(j,k,cols)];
+            float * restrict row_diag = A + j * cols + j;
+            size_t len = cols - j;
+            for(size_t k = 0; k < len; k++)
+                row_diag[k] = -row_diag[k];
         }
     }
-
-    
 
     return MATH_ERR_OK;
 }
