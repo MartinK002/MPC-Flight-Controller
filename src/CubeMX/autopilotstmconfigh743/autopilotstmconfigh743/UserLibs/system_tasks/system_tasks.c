@@ -1,5 +1,18 @@
 #include "system_tasks.h"
 
+// misc functions
+static void form_quat_from_basis(float r[3],
+								 float u[3],
+								 float f[3],
+								 float q[4]);
+
+static void form_initial_orientation(float *q);
+
+static void apply_state_vector_configuration(float *posNED,
+									  float *velNED,
+									  float *q);
+
+static void apply_root_cov_configuration(float *R_GPS);
 
 QueueHandle_t imu_queue  = NULL;
 QueueHandle_t baro_queue = NULL;
@@ -57,39 +70,7 @@ static void send_diag_msg(diag_msg_id msgID, uint8_t *payload, uint8_t numBytes)
     }
 }
 
-static void form_quat_from_basis(float r[3],
-								 float u[3],
-								 float f[3],
-								 float q[4])
-{
-    float trace = r[0] + u[1] + f[2];
 
-    if (trace > 0.0f) {
-        float s = 0.5f / sqrtf(trace + 1.0f);
-        q[0] = 0.25f / s;
-        q[1] = (u[2] - f[1]) * s;
-        q[2] = (f[0] - r[2]) * s;
-        q[3] = (r[1] - u[0]) * s;
-    } else if (r[0] > u[1] && r[0] > f[2]) {
-        float s = 2.0f * sqrtf(1.0f + r[0] - u[1] - f[2]);
-        q[0] = (u[2] - f[1]) / s;
-        q[1] = 0.25f * s;
-        q[2] = (u[0] + r[1]) / s;
-        q[3] = (f[0] + r[2]) / s;
-    } else if (u[1] > f[2]) {
-        float s = 2.0f * sqrtf(1.0f + u[1] - r[0] - f[2]);
-        q[0] = (f[0] - r[2]) / s;
-        q[1] = (u[0] + r[1]) / s;
-        q[2] = 0.25f * s;
-        q[3] = (u[2] + f[1]) / s;
-    } else {
-        float s = 2.0f * sqrtf(1.0f + f[2] - r[0] - u[1]);
-        q[0] = (r[1] - u[0]) / s;
-        q[1] = (f[0] + r[2]) / s;
-        q[2] = (u[2] + f[1]) / s;
-        q[3] = 0.25f * s;
-    }
-}
 
 void task_init(void *args)
 {
@@ -127,6 +108,7 @@ void task_init(void *args)
     // wait for GPS fix to be acquired
     float posNED[3] = {0};
     float velNED[3] = {0};
+    float R_GPS[12] = {0};
     gps_epoch_t gpsEpoch;
     while(1)
     {
@@ -135,10 +117,15 @@ void task_init(void *args)
         if(gps_get_epoch(&gpsEpoch)) // get current epoch from staging container if present and verify fix,
         {                            // repeat until fix acquired
             gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
+
             if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
             {
                 payload = (uint8_t)pvtStatus;
                 send_diag_msg(GPSDiag, &payload, sizeof(payload));
+                gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
+                if(covStatus != GPS_COV_OK)
+                	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
+
                 break;
             }
             else
@@ -147,6 +134,16 @@ void task_init(void *args)
         else
             HAL_Delay(100);
     }
+
+    // inizialize EKF states and root covariance matrix
+    float q[4] = {1, 0, 0, 0};
+    form_initial_orientation(q);
+
+    apply_state_vector_configuration(posNED, velNED, q);
+
+    apply_root_cov_configuration(R_GPS);
+
+
 
         // task attributes
     const osThreadAttr_t imu_attr = {
@@ -335,7 +332,10 @@ void task_telemetry(void *args)
 }
 
 
-void form_initial_orientation(float *q)
+
+
+// misc function code
+static void form_initial_orientation(float *q)
 {
 	float IMUData[6];
 	float magVector[3];
@@ -367,4 +367,88 @@ void form_initial_orientation(float *q)
 
 	form_quat_from_basis(northVec, eastVec, downVec, q);
 
+}
+
+
+
+static void apply_state_vector_configuration(float *posNED,
+									  float *velNED,
+									  float *q)
+{
+	float x0Set[EKF_NUM_NOM_STATES] = {
+	    		posNED[0], posNED[1], posNED[2],
+				velNED[0], velNED[1], velNED[2],
+				q[0], q[1], q[2], q[3],
+				BA_X0, BA_Y0, BA_Z0,
+				BG_X0, BG_Y0, BG_Z0,
+				BM_X0, BM_Y0, BM_Z0,
+				BB_0
+	    };
+	    EKF_set_state_vector(x0Set);
+}
+
+static void apply_root_cov_configuration(float *R_GPS)
+{
+	float S0Set[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+	S0Set[IDX(0, 0, EKF_NUM_ERR_STATES)] = sqrtf(R_GPS[0]);
+	S0Set[IDX(1, 1, EKF_NUM_ERR_STATES)] = sqrtf(R_GPS[3]);
+	S0Set[IDX(2, 2, EKF_NUM_ERR_STATES)] = sqrtf(R_GPS[5]);
+
+	S0Set[IDX(3, 3, EKF_NUM_ERR_STATES)] = sqrtf(R_GPS[6]);
+	S0Set[IDX(4, 4, EKF_NUM_ERR_STATES)] = sqrtf(R_GPS[9]);
+	S0Set[IDX(5, 5, EKF_NUM_ERR_STATES)] = sqrtf(R_GPS[11]);
+
+	S0Set[IDX(6, 6, EKF_NUM_ERR_STATES)] = S0_Q;
+	S0Set[IDX(7, 7, EKF_NUM_ERR_STATES)] = S0_Q;
+	S0Set[IDX(8, 8, EKF_NUM_ERR_STATES)] = S0_Q;
+
+	S0Set[IDX(9, 9, EKF_NUM_ERR_STATES)] = S0_BA;
+	S0Set[IDX(10, 10, EKF_NUM_ERR_STATES)] = S0_BA;
+	S0Set[IDX(11, 11, EKF_NUM_ERR_STATES)] = S0_BA;
+
+	S0Set[IDX(12, 12, EKF_NUM_ERR_STATES)] = S0_BG;
+	S0Set[IDX(13, 13, EKF_NUM_ERR_STATES)] = S0_BG;
+	S0Set[IDX(14, 14, EKF_NUM_ERR_STATES)] = S0_BG;
+
+	S0Set[IDX(15, 15, EKF_NUM_ERR_STATES)] = S0_BM;
+	S0Set[IDX(16, 16, EKF_NUM_ERR_STATES)] = S0_BM;
+	S0Set[IDX(17, 17, EKF_NUM_ERR_STATES)] = S0_BM;
+
+	S0Set[IDX(18, 18, EKF_NUM_ERR_STATES)] = S0_BB;
+
+	EKF_set_root_cov_matrix(S0Set);
+}
+
+static void form_quat_from_basis(float r[3],
+								 float u[3],
+								 float f[3],
+								 float q[4])
+{
+    float trace = r[0] + u[1] + f[2];
+
+    if (trace > 0.0f) {
+        float s = 0.5f / sqrtf(trace + 1.0f);
+        q[0] = 0.25f / s;
+        q[1] = (u[2] - f[1]) * s;
+        q[2] = (f[0] - r[2]) * s;
+        q[3] = (r[1] - u[0]) * s;
+    } else if (r[0] > u[1] && r[0] > f[2]) {
+        float s = 2.0f * sqrtf(1.0f + r[0] - u[1] - f[2]);
+        q[0] = (u[2] - f[1]) / s;
+        q[1] = 0.25f * s;
+        q[2] = (u[0] + r[1]) / s;
+        q[3] = (f[0] + r[2]) / s;
+    } else if (u[1] > f[2]) {
+        float s = 2.0f * sqrtf(1.0f + u[1] - r[0] - f[2]);
+        q[0] = (f[0] - r[2]) / s;
+        q[1] = (u[0] + r[1]) / s;
+        q[2] = 0.25f * s;
+        q[3] = (u[2] + f[1]) / s;
+    } else {
+        float s = 2.0f * sqrtf(1.0f + f[2] - r[0] - u[1]);
+        q[0] = (r[1] - u[0]) / s;
+        q[1] = (f[0] + r[2]) / s;
+        q[2] = (u[2] + f[1]) / s;
+        q[3] = 0.25f * s;
+    }
 }

@@ -208,10 +208,10 @@ gps_cov_status gps_get_cov_matrix_from_nav_cov(ubx_nav_cov_t *cov, float *R_GPS)
     // The output of this function must be pre-processed according to the PVT fix type before injecting into the EKF.
 
 
-    for(size_t i = 0; i < 12; i++)
-    {
-        R_GPS[i] = 0.0f;
-    }
+//    for(size_t i = 0; i < 12; i++)
+//    {
+//        R_GPS[i] = 0.0f;
+//    }
 
     bool posValid = false;
     bool velValid = false;

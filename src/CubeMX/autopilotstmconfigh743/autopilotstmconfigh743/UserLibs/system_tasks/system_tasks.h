@@ -123,7 +123,5 @@ void task_mag(void *args);
 void task_telemetry(void *args);
 
 
-// misc functions
-void set_up_nav_estimator(void *x_hat0);
 
 #endif

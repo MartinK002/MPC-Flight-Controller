@@ -118,6 +118,24 @@
 #define EKF_SR_MAX_MEAS_DIM EKF_SR_GPS_MEAS_DIM
 #define EKF_SR_GPS_MEAS_DIM_2D 2U
 
+// initial values for bias estimates
+#define BA_X0 0.0f
+#define BA_Y0 0.0f
+#define BA_Z0 0.0f
+#define BG_X0 0.0f
+#define BG_Y0 0.0f
+#define BG_Z0 0.0f
+#define BM_X0 0.0f
+#define BM_Y0 0.0f
+#define BM_Z0 0.0f
+#define BB_0 0.0f
+
+#define S0_Q sqrtf(0.1f)
+#define S0_BA sqrtf(0.1f)
+#define S0_BG sqrtf(0.1f)
+#define S0_BM sqrtf(0.1f)
+#define S0_BB sqrtf(0.1f)
+
 
 // enum definitions
 typedef enum
