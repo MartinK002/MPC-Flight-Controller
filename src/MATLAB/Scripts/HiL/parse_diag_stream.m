@@ -20,8 +20,28 @@ MSG_ID = struct(...
     'ICMStack', 8, ...
     'BMPStack', 9, ...
     'GPSStack', 10, ...
-    'magStack', 11  ...
+    'magStack', 11,  ...
+    'GPSDebug', 12 ...
 );
+
+DATA_LOG_LIST = struct(...
+    'IMU', false, ...
+    'BMP', false, ...
+    'GPS', false, ...
+    'MAG', false ...
+    );
+IMUDataLog = [];
+BMPDataLog = [];
+GPSDataLog = [];
+MAGDataLog = [];
+
+global DATA_LOGS
+DATA_LOGS = struct(...
+    'IMU', IMUDataLog, ...
+    'BMP', BMPDataLog, ...
+    'GPS', GPSDataLog, ...
+    'MAG', MAGDataLog ...
+    );
 
 %% Open serial port
 s = [];
@@ -106,7 +126,7 @@ while true
             ring = ring(total + 1:end);
 
             %% Dispatch
-            parse_payload(msg_id, payload, MSG_ID);
+            parse_payload(msg_id, payload, MSG_ID, DATA_LOG_LIST);
         end
 
         pause(0.001);
@@ -134,7 +154,8 @@ end
 end
 
 
-function parse_payload(msg_id, payload, MSG_ID)
+function parse_payload(msg_id, payload, MSG_ID, DATA_LOG_LIST)
+global DATA_LOGS
     switch msg_id
 
         case MSG_ID.ICMDiag
@@ -146,6 +167,11 @@ function parse_payload(msg_id, payload, MSG_ID)
             status = payload(1);
             fprintf('[BMPDiag]  BMP init status = %d (%s)\n', status, ...
                 status_str(status, 'BMP'));
+
+        case MSG_ID.magDiag
+            status = payload(1);
+            fprintf('[magDiag]  MAG init status = %d (%s)\n', status, ...
+                status_str(status, 'MAG'));
 
         case MSG_ID.GPSDiag
             status = payload(1);
@@ -167,6 +193,9 @@ function parse_payload(msg_id, payload, MSG_ID)
                 accel(1), accel(2), accel(3), ...
                 gyro(1),  gyro(2),  gyro(3), ...
                 stack);
+            if(DATA_LOG_LIST.IMU)
+                DATA_LOGS.IMU = [DATA_LOGS.IMU; accel(1), accel(2), accel(3), gyro(1),  gyro(2),  gyro(3)];
+            end
 
         case MSG_ID.BMPData
             % uint32 timestamp | float pressure | uint32 stack
@@ -179,6 +208,27 @@ function parse_payload(msg_id, payload, MSG_ID)
             stack     = typecast(payload(9:12), 'uint32');
             fprintf('[BMPData]  t=%6u ms | pressure=%8.2f Pa | stack=%u words\n', ...
                 timestamp, pressure, stack);
+            if(DATA_LOG_LIST.BMP)
+                DATA_LOGS.BMP = [DATA_LOGS.BMP; pressure];
+            end
+
+        case MSG_ID.magData
+            % uint32 timestamp | float[3] mag | uint32 stack
+            if length(payload) < 20
+                fprintf('[magData]  payload too short (%d bytes)\n', length(payload));
+                return;
+            end
+            timestamp = typecast(payload(1:4),   'uint32');
+            mag       = typecast(payload(5:16),  'single');
+            stack     = typecast(payload(17:20), 'uint32');
+            fprintf('[magData]  t=%6u ms | mx=%7.3f my=%7.3f mz=%7.3f uT | stack=%u words\n', ...
+                timestamp, ...
+                mag(1), mag(2), mag(3), ...
+                stack);
+            if(DATA_LOG_LIST.MAG)
+                DATA_LOGS.MAG = [DATA_LOGS.MAG; mag(1), mag(2), mag(3)];
+            end
+
 
         case MSG_ID.GPSData
             % uint32 timestamp | float[3] posNED | float[3] velNED | float[12] cov | uint8 fix | uint32 stack
@@ -198,9 +248,15 @@ function parse_payload(msg_id, payload, MSG_ID)
                 velNED(1), velNED(2), velNED(3), ...
                 fix_type, stack);
 
-        otherwise
-            fprintf('[UNKNOWN]  msg_id=%d len=%d bytes\n', msg_id, length(payload));
-    end
+        case MSG_ID.GPSDebug
+            if length(payload) == 1
+                fprintf('[GPSDebug] marker = 0x%02X\n', payload(1));
+            elseif length(payload) >= 6
+                bytes_rx = uint16(payload(5)) + uint16(payload(6)) * 256;
+                fprintf('[GPSDebug] dma_result=%d | dma_state=%d | dma_error=%d | dma_lock=%d | bytes_rx=%d\n', ...
+                    payload(1), payload(2), payload(3), payload(4), bytes_rx);
+            end
+        end
 end
 
 
@@ -215,6 +271,8 @@ function s = status_str(val, kind)
             if val == 0; s = 'ICM_OK'; else; s = 'ICM_NOT_OK'; end
         case 'BMP'
             if val == 0; s = 'BMP_OK'; else; s = 'BMP_NOT_OK'; end
+        case 'MAG'
+            if val == 0; s = 'MAG_OK'; else; s = 'MAG_NOT_OK'; end
         case 'GPS'
             switch val
                 case 0;    s = 'GPS_3D_SOL';

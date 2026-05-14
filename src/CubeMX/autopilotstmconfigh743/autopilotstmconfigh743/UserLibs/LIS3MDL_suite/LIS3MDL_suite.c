@@ -56,8 +56,26 @@ void LIS3MDL_read(float *data)
     uint8_t rx[6];
     HAL_I2C_Mem_Read(mag_i2c, MAG_SLAVE_ADDR, MAG_OUT_X_L | 0x80, I2C_MEMADD_SIZE_8BIT, rx, 6U, I2C_COMM_TOUT);
     
-    data[0] = ((int16_t)(((uint16_t)rx[1] << 8) | rx[0]) * mag_scale_factor);
-    data[1] = ((int16_t)(((uint16_t)rx[3] << 8) | rx[2]) * mag_scale_factor);
-    data[2] = ((int16_t)(((uint16_t)rx[5] << 8) | rx[4]) * mag_scale_factor);
+    float raw[3];
+    raw[0] = ((int16_t)(((uint16_t)rx[1] << 8) | rx[0]) * mag_scale_factor);
+    raw[1] = ((int16_t)(((uint16_t)rx[3] << 8) | rx[2]) * mag_scale_factor);
+    raw[2] = ((int16_t)(((uint16_t)rx[5] << 8) | rx[4]) * mag_scale_factor);
+
+    // remove hard iron offset
+    raw[0] -= MAG_OFFSET_H_X;
+    raw[1] -= MAG_OFFSET_H_Y;
+    raw[2] -= MAG_OFFSET_H_Z;
+
+    // unskew mag measurement vector
+    float corr[3];
+    corr[0] = raw[0] * MAG_OFFSET_S_11 + raw[1] * MAG_OFFSET_S_12 + raw[2] * MAG_OFFSET_S_13;
+    corr[1] = raw[0] * MAG_OFFSET_S_12 + raw[1] * MAG_OFFSET_S_22 + raw[2] * MAG_OFFSET_S_23;
+    corr[2] = raw[0] * MAG_OFFSET_S_13 + raw[1] * MAG_OFFSET_S_23 + raw[2] * MAG_OFFSET_S_33;
+
+    // rotate to body frame [0 -1 0; 1 0 0; 0 0 1 ]
+    data[0] = -corr[1];
+    data[1] =  corr[0];
+    data[2] =  corr[2];
+
 
 }

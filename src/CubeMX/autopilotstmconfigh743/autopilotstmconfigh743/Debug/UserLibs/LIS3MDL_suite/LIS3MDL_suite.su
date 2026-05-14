@@ -1,2 +1,2 @@
 ../UserLibs/LIS3MDL_suite/LIS3MDL_suite.c:10:14:LIS3MDL_init	24	static
-../UserLibs/LIS3MDL_suite/LIS3MDL_suite.c:54:6:LIS3MDL_read	40	static
+../UserLibs/LIS3MDL_suite/LIS3MDL_suite.c:54:6:LIS3MDL_read	64	static

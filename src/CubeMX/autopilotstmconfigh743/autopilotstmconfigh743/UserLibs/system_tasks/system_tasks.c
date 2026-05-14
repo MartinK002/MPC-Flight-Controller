@@ -9,8 +9,9 @@ static void form_quat_from_basis(float r[3],
 static void form_initial_orientation(float *q);
 
 static void apply_state_vector_configuration(float *posNED,
-									  float *velNED,
-									  float *q);
+											 float *velNED,
+											 float *q,
+											 float barometerBiasVal);
 
 static void apply_root_cov_configuration(float *R_GPS);
 
@@ -90,22 +91,29 @@ void task_init(void *args)
 
     // verify SPI connection to ICM and apply config
     uint8_t payload;
+#if IMU_EN == 1
     ICM_status_t ICMStatus = ICM_initialize(ICM_GYRO_SCALE_250, ICM_ACCEL_SCALE_4);
     payload = (uint8_t)ICMStatus;
     send_diag_msg(ICMDiag, &payload, sizeof(payload));
+#endif
 
     // verify I2C connection to BMP and apply config
+#if BMP_EN == 1
     BMP_status_t BMPStatus = BMP390_initialize();
     payload = (uint8_t)BMPStatus;
     send_diag_msg(BMPDiag, &payload, sizeof(payload));
+#endif
 
     // verify I2C connection to mag and apply config
+#if MAG_EN == 1
     mag_status_t magStatus = LIS3MDL_init(MAG_ODR_80, MAG_SCALE_4G);
     payload = (uint8_t)magStatus;
     send_diag_msg(magDiag, &payload, sizeof(payload));
+#endif
 
 
     // wait for GPS fix to be acquired
+#if GPS_EN == 1
     float posNED[3] = {0};
     float velNED[3] = {0};
     float R_GPS[12] = {0};
@@ -135,13 +143,47 @@ void task_init(void *args)
             HAL_Delay(100);
     }
 
+    // after 5s of healthy lock, get better data
+    HAL_Delay(5000);
+    while(1)
+        {
+            gps_process_pairing();
+            if(gps_get_epoch(&gpsEpoch))
+            {
+                gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
+
+                if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
+                {
+                    payload = (uint8_t)pvtStatus;
+                    send_diag_msg(GPSDiag, &payload, sizeof(payload));
+                    gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
+                    if(covStatus != GPS_COV_OK)
+                    	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
+
+                    break;
+                }
+                else
+                    HAL_Delay(1000);
+            }
+            else
+                HAL_Delay(100);
+        }
+
+    // calculate static measurement inaccuracy of barometer sensor
+    float hMSL = gpsEpoch.nav.hMSL;
+    float sensorPress = BMP390_read_pres();
+    float barometerBiasVal = sensorPress -
+    		PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (hMSL + ALT_ASL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
+
     // inizialize EKF states and root covariance matrix
     float q[4] = {1, 0, 0, 0};
     form_initial_orientation(q);
 
-    apply_state_vector_configuration(posNED, velNED, q);
+    apply_state_vector_configuration(posNED, velNED, q, barometerBiasVal);
 
     apply_root_cov_configuration(R_GPS);
+
+#endif
 
 
 
@@ -168,14 +210,14 @@ void task_init(void *args)
     };
     const osThreadAttr_t telem_attr = {
         .name       = "task_telemetry",
-        .stack_size = 1024,
+        .stack_size = 2048,
         .priority   = osPriorityLow
     };
 
     // create tasks
-    osThreadNew(task_imu,       NULL, &imu_attr);
-    osThreadNew(task_baro,      NULL, &baro_attr);
-    osThreadNew(task_gps,       NULL, &gps_attr);
+    //osThreadNew(task_imu,       NULL, &imu_attr);
+    //osThreadNew(task_baro,      NULL, &baro_attr);
+    //osThreadNew(task_gps,       NULL, &gps_attr);
     osThreadNew(task_mag,       NULL, &mag_attr);
     osThreadNew(task_telemetry, NULL, &telem_attr);
 
@@ -235,6 +277,7 @@ void task_gps(void *args)
                 meas.fix_type = pvtStatus;
                 meas.timestamp_ms = HAL_GetTick();
                 xQueueOverwrite(gps_queue, &meas);
+                xSemaphoreGive(telem_semaphore);
             }
         }
 
@@ -256,6 +299,7 @@ void task_baro(void *args)
 
         meas.timestamp_ms = HAL_GetTick();
         xQueueOverwrite(baro_queue, &meas);
+        xSemaphoreGive(telem_semaphore);
 
         BMPStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         meas.stack = BMPStackData;
@@ -273,8 +317,10 @@ void task_mag(void *args)
         LIS3MDL_read(meas.mag);
         xSemaphoreGive(i2c2_mutex);
 
+
         meas.timestamp_ms = HAL_GetTick();
         xQueueOverwrite(mag_queue, &meas);
+        xSemaphoreGive(telem_semaphore);
 
         magStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         meas.stack = magStackData;
@@ -372,8 +418,9 @@ static void form_initial_orientation(float *q)
 
 
 static void apply_state_vector_configuration(float *posNED,
-									  float *velNED,
-									  float *q)
+											 float *velNED,
+											 float *q,
+											 float barometerBiasVal)
 {
 	float x0Set[EKF_NUM_NOM_STATES] = {
 	    		posNED[0], posNED[1], posNED[2],
@@ -382,7 +429,7 @@ static void apply_state_vector_configuration(float *posNED,
 				BA_X0, BA_Y0, BA_Z0,
 				BG_X0, BG_Y0, BG_Z0,
 				BM_X0, BM_Y0, BM_Z0,
-				BB_0
+				barometerBiasVal
 	    };
 	    EKF_set_state_vector(x0Set);
 }

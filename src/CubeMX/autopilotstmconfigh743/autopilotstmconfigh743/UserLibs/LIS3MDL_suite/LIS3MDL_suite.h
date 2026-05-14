@@ -37,6 +37,18 @@
 #define MAG_OUT_Z_L 0x2C
 #define MAG_OUT_Z_H 0x2D
 
+// hard and soft iron offset values
+#define MAG_OFFSET_H_X -0.415370f
+#define MAG_OFFSET_H_Y -0.066756f
+#define MAG_OFFSET_H_Z 0.644734f
+
+#define MAG_OFFSET_S_11 0.953987f
+#define MAG_OFFSET_S_12 0.041128f
+#define MAG_OFFSET_S_13 -0.049856f
+#define MAG_OFFSET_S_22 0.973535f
+#define MAG_OFFSET_S_23 -0.016018f
+#define MAG_OFFSET_S_33 1.091937f
+
 
 
 

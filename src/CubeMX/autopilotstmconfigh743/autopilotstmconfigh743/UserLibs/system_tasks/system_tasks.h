@@ -29,10 +29,16 @@
 #define DIAG_SOF 0x7E
 
 // debug msg select
-#define IMU_MSG 0U
-#define BMP_MSG 0U
+#define IMU_MSG 1U
+#define BMP_MSG 1U
 #define MAG_MSG 1U
-#define GPS_MSG 0U
+#define GPS_MSG 1U
+
+// sensor enable
+#define IMU_EN 1U
+#define BMP_EN 1U
+#define MAG_EN 1U
+#define GPS_EN 1U
 
 typedef struct __attribute__((packed))
 {
