@@ -72,6 +72,7 @@ void LIS3MDL_read(float *data)
     corr[1] = raw[0] * MAG_OFFSET_S_12 + raw[1] * MAG_OFFSET_S_22 + raw[2] * MAG_OFFSET_S_23;
     corr[2] = raw[0] * MAG_OFFSET_S_13 + raw[1] * MAG_OFFSET_S_23 + raw[2] * MAG_OFFSET_S_33;
 
+
     // rotate to body frame [0 -1 0; 1 0 0; 0 0 1 ]
     data[0] = -corr[1];
     data[1] =  corr[0];

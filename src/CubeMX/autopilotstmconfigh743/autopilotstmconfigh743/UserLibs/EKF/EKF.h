@@ -119,12 +119,12 @@
 #define EKF_SR_GPS_MEAS_DIM_2D 2U
 
 // initial values for bias estimates
-#define BA_X0 0.0f
-#define BA_Y0 0.0f
-#define BA_Z0 0.0f
-#define BG_X0 0.0f
-#define BG_Y0 0.0f
-#define BG_Z0 0.0f
+#define BA_X0 -0.2826f
+#define BA_Y0 0.3747f
+#define BA_Z0 -0.3434f
+#define BG_X0 -0.0002f
+#define BG_Y0 -0.0027f
+#define BG_Z0 -0.0005f
 #define BM_X0 0.0f
 #define BM_Y0 0.0f
 #define BM_Z0 0.0f
@@ -177,7 +177,6 @@ typedef struct
     float y[EKF_SR_MAX_MEAS_DIM];              // value vector of measurement
     EKF_measurement_type_SR measurementType;   // measurement type
     size_t dim;                             // dimension of y (how many elements aren't padding)
-    bool measurementAvailable;
     float R[EKF_SR_MAX_MEAS_DIM * EKF_SR_MAX_MEAS_DIM];	// root for all except GPS measurements
 
 } EKF_measurement_SR;
@@ -190,24 +189,16 @@ void EKF_set_root_cov_matrix(const float *S_set);
 void EKF_get_state_vector(float *x_get);
 void EKF_get_root_cov_matrix(float *S_get);
 // SREKF STUFF
-EKF_status_enum EKF_wrapper_SR(const bool initialize,
-                               const float *x_hat_init,
-                               const float *S_init,
-                               const float *IMUMeasurements,
-                               const EKF_measurement_SR *measurements,
-                               const size_t numMeasurements,
-                               float *x_hatNew,
-                               float *SNew);
+//EKF_status_enum EKF_wrapper_SR(const bool initialize,
+//                               const float *x_hat_init,
+//                               const float *S_init,
+//                               const float *IMUMeasurements,
+//                               const EKF_measurement_SR *measurements,
+//                               const size_t numMeasurements,
+//                               float *x_hatNew,
+//                               float *SNew);
 
-EKF_status_enum EKF_propagateSR(const float *x_hat0, 
-                                const float *S0, 
-                                const float *IMUMeasurements, 
-                                float *x_hatNew, 
-                                float *SNew);
+EKF_status_enum EKF_propagateSR(const float *IMUMeasurements);
 
-EKF_status_enum EKF_innovateSR(const float *x_hat0, 
-                               const float *S0,
-                               const EKF_measurement_SR *singleMeasurement,
-                               float *x_hatNew, 
-                               float *SNew);
+EKF_status_enum EKF_innovateSR(const EKF_measurement_SR *singleMeasurement);
 #endif

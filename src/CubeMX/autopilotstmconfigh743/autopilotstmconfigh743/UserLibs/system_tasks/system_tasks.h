@@ -21,7 +21,7 @@
 //#include "timers.h"      // TimerHandle_t if you need software timers
 
 // task period definitions in ms
-#define IMU_TASK_PERIOD EKF_DISC_PERIOD
+#define IMU_TASK_PERIOD EKF_DISC_PERIOD*1000
 #define BMP_TASK_PERIOD 20
 #define GPS_TASK_PERIOD 200
 #define MAG_TASK_PERIOD 12
@@ -29,10 +29,10 @@
 #define DIAG_SOF 0x7E
 
 // debug msg select
-#define IMU_MSG 1U
-#define BMP_MSG 1U
-#define MAG_MSG 1U
-#define GPS_MSG 1U
+#define IMU_MSG 0U
+#define BMP_MSG 0U
+#define MAG_MSG 0U
+#define GPS_MSG 0U
 
 // sensor enable
 #define IMU_EN 1U
@@ -64,6 +64,7 @@ typedef enum
     GPSStack,
     magStack,
     GPSDebug,
+	EKFDebug,
 } diag_msg_id;
 
 
@@ -104,13 +105,22 @@ typedef struct __attribute__((packed)){
     uint8_t  epoch_ready_flag;
 } gps_debug_t;
 
+typedef struct __attribute__((packed)){
+	uint32_t timestamp_ms;
+	float x_hat[EKF_NUM_NOM_STATES];
+	uint32_t stack;
+} ekf_debug_t;
+
 
 extern QueueHandle_t imu_queue;
 extern QueueHandle_t baro_queue;
 extern QueueHandle_t gps_queue;
 extern QueueHandle_t mag_queue;
+extern QueueHandle_t ekf_queue;
 
 extern SemaphoreHandle_t telem_semaphore;
+extern SemaphoreHandle_t ekf_semaphore;
+extern SemaphoreHandle_t errorHandler_semaphore;
 
 extern SemaphoreHandle_t spi_mutex;
 extern SemaphoreHandle_t i2c1_mutex;
@@ -127,6 +137,7 @@ void task_baro(void *args);
 void task_gps(void *args);
 void task_mag(void *args);
 void task_telemetry(void *args);
+void task_ekf(void *args);
 
 
 

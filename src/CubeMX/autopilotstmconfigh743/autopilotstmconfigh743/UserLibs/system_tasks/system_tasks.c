@@ -19,8 +19,11 @@ QueueHandle_t imu_queue  = NULL;
 QueueHandle_t baro_queue = NULL;
 QueueHandle_t gps_queue  = NULL;
 QueueHandle_t mag_queue  = NULL;
+QueueHandle_t ekf_queue  = NULL;
 
 SemaphoreHandle_t telem_semaphore = NULL;
+SemaphoreHandle_t ekf_semaphore = NULL;
+SemaphoreHandle_t errorHandler_semaphore = NULL;
 
 SemaphoreHandle_t spi_mutex  = NULL;
 SemaphoreHandle_t i2c1_mutex = NULL;
@@ -32,6 +35,7 @@ static bool rtosRunning = false;
 // debug vars
 uint32_t IMUcnt, BMPcnt, magcnt, gpscnt;
 uint32_t IMUStackData, magStackData, BMPStackData, gpsStackData, USBStackData, USBMinStackData = UINT32_MAX;
+uint32_t EKFStackData;
 
 static uint8_t checksum(uint8_t *data, uint8_t len) 
 {
@@ -80,8 +84,11 @@ void task_init(void *args)
     baro_queue = xQueueCreate(1, sizeof(baro_measurement_t));
     gps_queue  = xQueueCreate(1, sizeof(gps_measurement_t));
     mag_queue  = xQueueCreate(1, sizeof(mag_measurement_t));
+    ekf_queue  = xQueueCreate(1, sizeof(ekf_debug_t));
     
     telem_semaphore = xSemaphoreCreateBinary();
+    ekf_semaphore = xSemaphoreCreateBinary();
+    errorHandler_semaphore = xSemaphoreCreateBinary();
 
     spi_mutex  = xSemaphoreCreateMutex();
     i2c1_mutex = xSemaphoreCreateMutex();
@@ -117,63 +124,64 @@ void task_init(void *args)
     float posNED[3] = {0};
     float velNED[3] = {0};
     float R_GPS[12] = {0};
-    gps_epoch_t gpsEpoch;
-    while(1)
-    {
-        // pair nav and cov messages into staging container
-        gps_process_pairing();
-        if(gps_get_epoch(&gpsEpoch)) // get current epoch from staging container if present and verify fix,
-        {                            // repeat until fix acquired
-            gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
-
-            if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
-            {
-                payload = (uint8_t)pvtStatus;
-                send_diag_msg(GPSDiag, &payload, sizeof(payload));
-                gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
-                if(covStatus != GPS_COV_OK)
-                	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
-
-                break;
-            }
-            else
-                HAL_Delay(1000);
-        }
-        else
-            HAL_Delay(100);
-    }
-
-    // after 5s of healthy lock, get better data
-    HAL_Delay(5000);
-    while(1)
-        {
-            gps_process_pairing();
-            if(gps_get_epoch(&gpsEpoch))
-            {
-                gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
-
-                if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
-                {
-                    payload = (uint8_t)pvtStatus;
-                    send_diag_msg(GPSDiag, &payload, sizeof(payload));
-                    gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
-                    if(covStatus != GPS_COV_OK)
-                    	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
-
-                    break;
-                }
-                else
-                    HAL_Delay(1000);
-            }
-            else
-                HAL_Delay(100);
-        }
-
-    // calculate static measurement inaccuracy of barometer sensor
-    float hMSL = gpsEpoch.nav.hMSL;
-    float sensorPress = BMP390_read_pres();
-    float barometerBiasVal = sensorPress -
-    		PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (hMSL + ALT_ASL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
+//    gps_epoch_t gpsEpoch;
+//    while(1)
+//    {
+//        // pair nav and cov messages into staging container
+//        gps_process_pairing();
+//        if(gps_get_epoch(&gpsEpoch)) // get current epoch from staging container if present and verify fix,
+//        {                            // repeat until fix acquired
+//            gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
+//
+//            if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
+//            {
+//                payload = (uint8_t)pvtStatus;
+//                send_diag_msg(GPSDiag, &payload, sizeof(payload));
+//                gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
+//                if(covStatus != GPS_COV_OK)
+//                	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
+//
+//                break;
+//            }
+//            else
+//                HAL_Delay(1000);
+//        }
+//        else
+//            HAL_Delay(100);
+//    }
+//
+//    // after 5s of healthy lock, get better data
+//    HAL_Delay(5000);
+//    while(1)
+//        {
+//            gps_process_pairing();
+//            if(gps_get_epoch(&gpsEpoch))
+//            {
+//                gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
+//
+//                if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
+//                {
+//                    payload = (uint8_t)pvtStatus;
+//                    send_diag_msg(GPSDiag, &payload, sizeof(payload));
+//                    gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
+//                    if(covStatus != GPS_COV_OK)
+//                    	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
+//
+//                    break;
+//                }
+//                else
+//                    HAL_Delay(1000);
+//            }
+//            else
+//                HAL_Delay(100);
+//        }
+//
+//    // calculate static measurement inaccuracy of barometer sensor
+//    float hMSL = gpsEpoch.nav.hMSL;
+//    float sensorPress = BMP390_read_pres();
+//    float barometerBiasVal = sensorPress -
+//    		PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (hMSL + ALT_ASL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
+    float barometerBiasVal = 0.0f;
 
     // inizialize EKF states and root covariance matrix
     float q[4] = {1, 0, 0, 0};
@@ -213,13 +221,19 @@ void task_init(void *args)
         .stack_size = 2048,
         .priority   = osPriorityLow
     };
+    const osThreadAttr_t ekf_attr = {
+    		.name = "task_EKF",
+			.stack_size = 20000,
+			.priority = osPriorityAboveNormal
+    };
 
     // create tasks
-    //osThreadNew(task_imu,       NULL, &imu_attr);
-    //osThreadNew(task_baro,      NULL, &baro_attr);
+    osThreadNew(task_imu,       NULL, &imu_attr);
+    osThreadNew(task_baro,      NULL, &baro_attr);
     //osThreadNew(task_gps,       NULL, &gps_attr);
     osThreadNew(task_mag,       NULL, &mag_attr);
     osThreadNew(task_telemetry, NULL, &telem_attr);
+    osThreadNew(task_ekf,       NULL, &ekf_attr);
 
     rtosRunning = true;
 
@@ -237,6 +251,7 @@ void task_imu(void *args)
 
         meas.timestamp_ms = HAL_GetTick();
         xQueueOverwrite(imu_queue, &meas);
+        xSemaphoreGive(ekf_semaphore);
         xSemaphoreGive(telem_semaphore);
 
         IMUStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
@@ -325,6 +340,7 @@ void task_mag(void *args)
         magStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         meas.stack = magStackData;
 
+
         vTaskDelay(pdMS_TO_TICKS(MAG_TASK_PERIOD));
     }
 }
@@ -335,6 +351,7 @@ void task_telemetry(void *args)
     baro_measurement_t baro_meas;
     gps_measurement_t  gps_meas;
     mag_measurement_t mag_meas;
+    ekf_debug_t ekf_debug;
 
     while(1)
     {
@@ -345,36 +362,103 @@ void task_telemetry(void *args)
         if(xQueuePeek(imu_queue, &imu_meas, 0) == pdTRUE)
         {
             send_diag_msg(ICMData, (uint8_t*)&imu_meas, sizeof(imu_meas));
-            IMUcnt++;
+            //IMUcnt++;
         }
 #endif
 #if BMP_MSG == 1
         if(xQueuePeek(baro_queue, &baro_meas, 0) == pdTRUE)
         {
             send_diag_msg(BMPData, (uint8_t*)&baro_meas, sizeof(baro_meas));
-            BMPcnt++;
+            //BMPcnt++;
         }
 #endif
 #if MAG_MSG == 1
         if(xQueuePeek(mag_queue, &mag_meas, 0) == pdTRUE)
         {
             send_diag_msg(magData, (uint8_t*)&mag_meas, sizeof(mag_meas));
-            magcnt++;
+            //magcnt++;
         }
 #endif
 #if GPS_MSG == 1
         if(xQueuePeek(gps_queue, &gps_meas, 0) == pdTRUE)
         {
             send_diag_msg(GPSData, (uint8_t*)&gps_meas, sizeof(gps_meas));
-            gpscnt++;
+            //gpscnt++;
         }
 #endif
         
+//        if(xQueuePeek(ekf_queue, &ekf_debug, 0) == pdTRUE)
+//        {
+//        	send_diag_msg(EKFDebug, (uint8_t*)&ekf_debug, sizeof(ekf_debug));
+//        }
+
         USBStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         if(USBStackData < USBMinStackData)
         	USBMinStackData = USBStackData;
-
+        // after all sends
+        vTaskDelay(pdMS_TO_TICKS(5));
     }
+
+
+}
+
+bool ekfFucked = false;
+void task_ekf(void *args)
+{
+	EKF_status_enum ekfStatus;
+	EKF_measurement_SR ekfMeasurement = {0};
+
+	imu_measurement_t imu_meas;
+	mag_measurement_t mag_meas;
+
+	float magReciprocal;
+
+	//ekf_debug_t ekf_debug;
+
+	while(1)
+	{
+		xSemaphoreTake(ekf_semaphore, portMAX_DELAY);
+
+		if(xQueuePeek(imu_queue, &imu_meas, 0) == pdTRUE)
+		{
+
+			ekfStatus = EKF_propagateSR(imu_meas.IMUMeasurements);
+			//EKF_set_state_vector(x_hatNew);
+			//EKF_set_root_cov_matrix(SNew);
+
+
+			if(xQueuePeek(mag_queue, &mag_meas, 0) == pdTRUE)
+			{
+				// normalize mag measurement
+				magReciprocal = 1.0f / sqrtf(mag_meas.mag[0]*mag_meas.mag[0]
+									       + mag_meas.mag[1]*mag_meas.mag[1]
+										   + mag_meas.mag[2]*mag_meas.mag[2]);
+
+				ekfMeasurement.y[0] = mag_meas.mag[0] * magReciprocal;
+				ekfMeasurement.y[1] = mag_meas.mag[1] * magReciprocal;
+				ekfMeasurement.y[2] = mag_meas.mag[2] * magReciprocal;
+				ekfMeasurement.dim = 3;
+				ekfMeasurement.measurementType = EKF_SR_MEAS_MAG;
+
+				ekfStatus = EKF_innovateSR(&ekfMeasurement);
+
+				if(ekfStatus != EKF_OK)
+				{
+					// graceful exit
+					ekfFucked = true;
+				}
+			}
+		}
+
+		//EKF_get_state_vector(ekf_debug.x_hat);
+		//ekf_debug.timestamp_ms = HAL_GetTick();
+
+		//xQueueOverwrite(ekf_queue, &ekf_debug);
+		EKFStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+		//ekf_debug.stack = EKFStackData;
+
+
+	}
 }
 
 
@@ -392,26 +476,55 @@ static void form_initial_orientation(float *q)
 
 
 	float reciprocal = 1.0f / sqrtf(IMUData[0]*IMUData[0] + IMUData[1]*IMUData[1] + IMUData[2]*IMUData[2]);
-	float downVec[3] = { IMUData[0] * reciprocal,
-						 IMUData[1] * reciprocal,
-						 IMUData[2] * reciprocal };
+	float t1b[3] = { -IMUData[0] * reciprocal,
+					 -IMUData[1] * reciprocal,
+					 -IMUData[2] * reciprocal };
 
 
-	reciprocal = 1.0f / sqrtf(magVector[0]*magVector[0] + magVector[1]*magVector[1]);
+	reciprocal = 1.0f / sqrtf(magVector[0]*magVector[0] + magVector[1]*magVector[1] + magVector[2]*magVector[2]);
 	float magNorthVec[3] = { magVector[0] * reciprocal,
 						     magVector[1] * reciprocal,
-									     0.0f };
-	float northVec[3];
-	float rotMat[9] = { cos(-MAG_DECLINATION), -sin(-MAG_DECLINATION), 0,
-						sin(-MAG_DECLINATION), cos(-MAG_DECLINATION), 0,
-						0,	0,	1 };
+							 magVector[2] * reciprocal };
 
-	mat_mul(rotMat, magNorthVec, northVec, 3, 3, 3, 1);
+	float t2b[3];
+	cross_prod(t1b, magNorthVec, t2b);
+	reciprocal = 1.0f / sqrtf(t2b[0]*t2b[0] + t2b[1]*t2b[1] + t2b[2]*t2b[2]);
+	t2b[0] *= reciprocal;
+	t2b[1] *= reciprocal;
+	t2b[2] *= reciprocal;
 
-	float eastVec[3];
-	cross_prod(downVec, northVec, eastVec);
+	float t3b[3];
+	cross_prod(t1b, t2b, t3b);
 
-	form_quat_from_basis(northVec, eastVec, downVec, q);
+	float TbTranspose[9] = {t1b[0], t1b[1], t1b[2],
+						    t2b[0], t2b[1], t2b[2],
+						    t3b[0], t3b[1], t3b[2]};
+
+
+
+	float t1n[3] = {0.0f, 0.0f, 1.0f};
+	float magNorthVecN[3] = {MAG_X, MAG_Y, MAG_Z};
+	float t2n[3];
+	cross_prod(t1n, magNorthVecN, t2n);
+	reciprocal = 1.0f / sqrtf(t2n[0]*t2n[0] + t2n[1]*t2n[1] + t2n[2]*t2n[2]);
+		t2n[0] *= reciprocal;
+		t2n[1] *= reciprocal;
+		t2n[2] *= reciprocal;
+
+	float t3n[3];
+	cross_prod(t1n, t2n, t3n);
+	float Tn[9] = {t1n[0], t2n[0], t3n[0],
+				   t1n[1], t2n[1], t3n[1],
+			       t1n[2], t2n[2], t3n[2]};
+
+	float rotMatBodyToNED[9];
+	mat_mul(Tn, TbTranspose, rotMatBodyToNED, 3, 3, 3, 3);
+
+	float basisx[3] = {rotMatBodyToNED[IDX(0,0,3)], rotMatBodyToNED[IDX(1,0,3)], rotMatBodyToNED[IDX(2,0,3)]};
+	float basisy[3] = {rotMatBodyToNED[IDX(0,1,3)], rotMatBodyToNED[IDX(1,1,3)], rotMatBodyToNED[IDX(2,1,3)]};
+	float basisz[3] = {rotMatBodyToNED[IDX(0,2,3)], rotMatBodyToNED[IDX(1,2,3)], rotMatBodyToNED[IDX(2,2,3)]};
+
+	form_quat_from_basis(basisx, basisy, basisz, q);
 
 }
 
