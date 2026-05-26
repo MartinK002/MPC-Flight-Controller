@@ -1,0 +1,5 @@
+../UserLibs/comp_filters/mahoney.c:16:20:quat_multiply	56	static
+../UserLibs/comp_filters/mahoney.c:38:20:quat_to_rotm	72	static
+../UserLibs/comp_filters/mahoney.c:78:6:mah_propagate	248	static
+../UserLibs/comp_filters/mahoney.c:193:6:mah_set_quat	16	static
+../UserLibs/comp_filters/mahoney.c:201:6:mah_get_quat	16	static

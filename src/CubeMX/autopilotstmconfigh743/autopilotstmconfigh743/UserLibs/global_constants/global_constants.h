@@ -4,7 +4,7 @@
 #include <math.h>
 #define ACCEL_GRAV 9.81f
 #define RAD_TO_DEGREE 180.0f/(float)M_PI
-#define DEGREE_TO_RAD 1.0f/RAD_TO_DEGREE
+#define DEGREE_TO_RAD (float)M_PI/180.0f
 
 #define MAG_DECLINATION (4.98333333333f * DEGREE_TO_RAD)
 #endif

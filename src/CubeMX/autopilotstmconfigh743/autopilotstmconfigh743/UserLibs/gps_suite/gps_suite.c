@@ -337,6 +337,8 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
     }
 }
 
+float GPS_HOME_ALT = ALT_ASL;
+
 gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED)
 {
 
@@ -367,7 +369,7 @@ gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED
             // get position values wrt lat and longitude
             float posN = GPS_EARTH_RADIUS * (lat - GPS_LAT_ORIGIN);
             float posE = GPS_EARTH_RADIUS * cosf(GPS_LAT_ORIGIN) * (lon - GPS_LON_ORIGIN);
-            float posD = - ((float)nav->hMSL / 1000 - ALT_ASL);
+            float posD = - ((float)nav->hMSL / 1000 - GPS_HOME_ALT);
 
             // scale from mm/s to m/s
             float velN = (float)(nav->velN) / 1000;
@@ -479,4 +481,9 @@ bool gps_get_epoch(gps_epoch_t *out)
     taskEXIT_CRITICAL();
 
     return true;
+}
+
+void set_gps_origin_height(const float hMSL)
+{
+	GPS_HOME_ALT = hMSL;
 }

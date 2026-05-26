@@ -59,6 +59,7 @@
 "./UserLibs/MATOPS/matops.o"
 "./UserLibs/SPI_suite/SPI_suite.o"
 "./UserLibs/autopilot_suite/autopilot_suite.o"
+"./UserLibs/comp_filters/mahoney.o"
 "./UserLibs/gps_suite/gps_suite.o"
 "./UserLibs/mission/mission.o"
 "./UserLibs/system_tasks/system_tasks.o"

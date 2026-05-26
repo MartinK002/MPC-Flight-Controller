@@ -95,9 +95,9 @@
 #define SIN_D 0.0857f
 #define COS_D 0.9963f
 
-#define MAG_X (COS_I*COS_D)
-#define MAG_Y (COS_I*SIN_D)
-#define MAG_Z SIN_I
+#define MAG_X (COS_I*COS_D)*0.48f
+#define MAG_Y (COS_I*SIN_D)*0.48f
+#define MAG_Z SIN_I*0.48f
 
 // barometer params
 #define ACCEL_DUE_GRAV 9.81f
@@ -130,7 +130,7 @@
 #define BM_Z0 0.0f
 #define BB_0 0.0f
 
-#define S0_Q sqrtf(0.1f)
+#define S0_Q sqrtf(0.01f)
 #define S0_BA sqrtf(0.1f)
 #define S0_BG sqrtf(0.1f)
 #define S0_BM sqrtf(0.1f)

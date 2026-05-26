@@ -35,12 +35,11 @@
 #define GPS_EARTH_RADIUS 6371000.0f
 
 // position of NED origin
-#define GPS_DEG_TO_RAD (3.14159265f / 180.0f)
+#define GPS_DEG_TO_RAD ((float)M_PI / 180.0f)
 #define GPS_DEG_CONVERSION_CONSTANT 1e-7f
 
-#define GPS_LAT_ORIGIN (45.850602320788234f * GPS_DEG_TO_RAD)
-#define GPS_LON_ORIGIN (16.041479722403444f * GPS_DEG_TO_RAD)
-#define GPS_HOME_POS_D -(ALT_ASL)
+#define GPS_LAT_ORIGIN (45.850436407818165f * GPS_DEG_TO_RAD)
+#define GPS_LON_ORIGIN (16.041092010636582f * GPS_DEG_TO_RAD)
 
 
 #define GPS_PVT_NO_FIX 0U
@@ -214,5 +213,7 @@ bool gps_get_epoch(gps_epoch_t *out);
 void gps_get_debug(uint32_t *bytes_rx, uint8_t *dma_stat, 
                    uint8_t *pstate, uint8_t *nav_v, 
                    uint8_t *cov_v, uint8_t *ep_ready);
+
+void set_gps_origin_height(const float hMSL);
 
 #endif

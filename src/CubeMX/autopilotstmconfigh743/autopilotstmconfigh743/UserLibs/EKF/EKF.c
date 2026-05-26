@@ -1,6 +1,7 @@
 #include "EKF.h"
 #define DWT_CYCCNT (*(volatile uint32_t*)0xE0001004)
 
+extern float GPS_HOME_ALT;
 
 /* Estimator parameters */
 static float x_hat0[EKF_NUM_NOM_STATES] = {0};
@@ -31,49 +32,49 @@ void EKF_get_root_cov_matrix(float *S_get)
 
 
 /* Covariance matrices */
-const float rootR_baro = sqrtf(74.276818559999995f);
+const float rootR_baro = 8.6184f;
 
 const float rootR_mag[EKF_MAG_MEAS_DIM] = {
-		0.0070f,
-		0.0067f,
-		0.0040f
+		50*0.0036f,
+		50*0.0031f,
+		50*0.0048f
 };
 
 
 /* Covariance roots */
 /* Covariance matrices */
 const float Q12[Q12_NUM_NON_ZERO_ELEMENTS] = {
-   0.0000400f,
-   0.0060000f,
-  -1.1921000e-07f,
-   0.0000383f,
-   0.0057446f,
-  -1.1921000e-07f,
-   0.0000387f,
-   0.0058095f,
-  -1.1921000e-07f,
-   0.0034641f,
-  -1.1921000e-07f,
-   0.0033166f,
-  -1.1921000e-07f,
-   0.0033541f,
-  -1.1921000e-07f,
-   0.0000270f,
-  -0.0000009f,
-   0.0000295f,
-  -0.0000008f,
-   0.0000355f,
-  -0.0000006f,
-   0.0002449f,
-   0.0002646f,
-   0.0003317f,
-   0.0000693f,
-   0.0000669f,
-   0.0000673f,
-   0.0000693f,
-   0.0000669f,
-   0.0000673f,
-   0.0031623f
+		0.0000396f,
+		   0.0059372f,
+		  -0.0000010f,
+		   0.0000379f,
+		   0.0056789f,
+		  -0.0000010f,
+		   0.0000365f,
+		   0.0054772f,
+		  -0.0000010f,
+		   0.0034278f,
+		  -0.0000010f,
+		   0.0032787f,
+		  -0.0000010f,
+		   0.0031623f,
+		  -0.0000010f,
+		   0.0031623f,
+		  -0.0000158f,
+		   0.0031623f,
+		  -0.0000158f,
+		   0.0031623f,
+		  -0.0000158f,
+		   0.0007504f,
+		   0.0008765f,
+		   0.0009732f,
+		   0.0031622f,
+		   0.0031622f,
+		   0.0031622f,
+		   0.0031623f,
+		   0.0031623f,
+		   0.0031623f,
+		   0.0031623f
 };
 
 const uint8_t Q12rowIdx[Q12_NUM_NON_ZERO_ELEMENTS] = {
@@ -1134,7 +1135,8 @@ static inline EKF_status_enum EKF_SR_update_baro(const float *r)
     float h = -x_hat0[EKF_POS_Z]; // relative height above ground
     float c1 = TEMP_LAPSE/T0;
     float c2 = ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE);
-    float h_baro = PRESS_ASL * c1 * c2 * powf((1.0f - c1*(h+ALT_ASL)), (c2 - 1.0f));
+    float h_home = GPS_HOME_ALT;
+    float h_baro = PRESS_ASL * c1 * c2 * powf((1.0f - c1*(h+h_home)), (c2 - 1.0f));
 
     // first 3 elements in this block are non trivial
     B[IDX(EKF_SR_BARO_MEAS_DIM, 0, Bdim)] = S0[IDX(0, EKF_NUM_ERR_STATES - 1, EKF_NUM_ERR_STATES)] +
@@ -1265,7 +1267,7 @@ static inline void EKF_get_model_measurements_SR(const EKF_measurement_SR *singl
         case EKF_SR_MEAS_BARO:
         {
             float h = -x_hat0[EKF_POS_Z];
-            y_hat[0] = PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (h + ALT_ASL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
+            y_hat[0] = PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (h + GPS_HOME_ALT)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
             break;
         }
 
@@ -1315,23 +1317,23 @@ static inline void update_states_SR(const float *r,
         x_hatNew[i] = x_hat0[i] + deltaX[i];
     
     
-    // update quaternion
-    float qOld[4];
-    for(size_t i = 0; i < 4; i++)
-        qOld[i] = x_hat0[i + EKF_Q_0];
-    
-    float qInnov[4];
-    qInnov[0] = 1.0f;
-    for(size_t i = 1; i < 4; i++)
-        qInnov[i] = 0.5f * deltaX[i+5];     // err quat (6:8)
-    
-    float qNew[4];
-    mat_op_err_enum merr = quat_mul(qOld, qInnov, qNew);
-
-    (void)merr;
-
-    for(size_t i = 0; i < 4; i++)
-        x_hatNew[i + EKF_Q_0] = qNew[i];
+//    // update quaternion
+//    float qOld[4];
+//    for(size_t i = 0; i < 4; i++)
+//        qOld[i] = x_hat0[i + EKF_Q_0];
+//
+//    float qInnov[4];
+//    qInnov[0] = 1.0f;
+//    for(size_t i = 1; i < 4; i++)
+//        qInnov[i] = 0.5f * deltaX[i+5];     // err quat (6:8)
+//
+//    float qNew[4];
+//    mat_op_err_enum merr = quat_mul(qOld, qInnov, qNew);
+//
+//    (void)merr;
+//
+//    for(size_t i = 0; i < 4; i++)
+//        x_hatNew[i + EKF_Q_0] = qNew[i];
     
     
     // update biases

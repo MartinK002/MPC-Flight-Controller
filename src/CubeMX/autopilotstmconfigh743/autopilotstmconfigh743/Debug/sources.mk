@@ -42,6 +42,7 @@ UserLibs/LIS3MDL_suite \
 UserLibs/MATOPS \
 UserLibs/SPI_suite \
 UserLibs/autopilot_suite \
+UserLibs/comp_filters \
 UserLibs/gps_suite \
 UserLibs/mission \
 UserLibs/system_tasks \

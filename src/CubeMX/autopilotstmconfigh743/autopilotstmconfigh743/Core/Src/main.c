@@ -156,7 +156,7 @@ int main(void)
   /* add mutexes, ... */
   const osThreadAttr_t init_attr = {
             .name       = "task_init",
-            .stack_size = 5000,
+            .stack_size = 10000,
             .priority   = osPriorityHigh
       };
 

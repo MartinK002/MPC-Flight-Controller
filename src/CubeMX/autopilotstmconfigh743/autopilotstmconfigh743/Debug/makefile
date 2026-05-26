@@ -12,6 +12,7 @@ RM := rm -rf
 -include UserLibs/system_tasks/subdir.mk
 -include UserLibs/mission/subdir.mk
 -include UserLibs/gps_suite/subdir.mk
+-include UserLibs/comp_filters/subdir.mk
 -include UserLibs/autopilot_suite/subdir.mk
 -include UserLibs/SPI_suite/subdir.mk
 -include UserLibs/MATOPS/subdir.mk

@@ -13,6 +13,7 @@
 #include "gps_suite.h"
 #include "cmsis_os.h"
 #include "usbd_cdc_if.h"
+#include "mahoney.h"
 
 #include "FreeRTOS.h"
 #include "queue.h"       // QueueHandle_t, xQueueCreate, xQueueSend etc
@@ -65,6 +66,7 @@ typedef enum
     magStack,
     GPSDebug,
 	EKFDebug,
+	mahDebug,
 } diag_msg_id;
 
 
@@ -111,6 +113,12 @@ typedef struct __attribute__((packed)){
 	uint32_t stack;
 } ekf_debug_t;
 
+typedef struct __attribute__((packed)){
+	uint32_t timestamp_ms;
+	float q[4];
+	uint32_t stack;
+} mah_debug_t;
+
 
 extern QueueHandle_t imu_queue;
 extern QueueHandle_t baro_queue;
@@ -138,6 +146,7 @@ void task_gps(void *args);
 void task_mag(void *args);
 void task_telemetry(void *args);
 void task_ekf(void *args);
+void task_mah(void *args);
 
 
 
