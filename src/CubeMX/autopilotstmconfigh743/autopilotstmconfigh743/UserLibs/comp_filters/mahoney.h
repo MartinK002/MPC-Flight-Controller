@@ -23,7 +23,8 @@
 #define BG_ZM -0.0005f
 
 
-#define MAH_DT (12e-3f)
+#define MAH_FREQ 100.0f
+#define MAH_DT (1.0f / MAH_FREQ)
 
 
 void mah_propagate(const float *IMUMeasurements,

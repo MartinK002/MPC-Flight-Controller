@@ -3,8 +3,8 @@
 static float q[4] = {1, 0, 0, 0};
 static float b[3] = {0,0,0};
 
-const float kp = 1.0f;
-const float ki = 0.01f;
+const float kp = 4.0f;
+const float ki_bg = 0.8f;
 const float kacc = 1.0f;
 const float kmag = 1.0f;
 
@@ -81,7 +81,7 @@ void mah_propagate(const float *IMUMeasurements,
 {
 	// extract incoming accel and gyro measurements (adjusted for nominal bias)
 	float acc[3] = {IMUMeasurements[0] - BA_XM, IMUMeasurements[1] - BA_YM, IMUMeasurements[2] - BA_ZM};
-	float omega[3] = {IMUMeasurements[3] - BG_XM, IMUMeasurements[4] - BG_YM, IMUMeasurements[5] - BG_ZM};
+	float omega[3] = {IMUMeasurements[3], IMUMeasurements[4], IMUMeasurements[5]};
 
     // get weighted omega_meas
 	float omega_meas[3] = {0};
@@ -171,7 +171,7 @@ void mah_propagate(const float *IMUMeasurements,
 	qdot[2] *= 0.5f;
 	qdot[3] *= 0.5f;
 
-	float bdot[3] = {-ki*omega_meas[0], -ki*omega_meas[1], -ki*omega_meas[2]};
+	float bdot[3] = {-ki_bg*omega_meas[0], -ki_bg*omega_meas[1], -ki_bg*omega_meas[2]};
 
 	b[0] += bdot[0]*MAH_DT;
 	b[1] += bdot[1]*MAH_DT;
