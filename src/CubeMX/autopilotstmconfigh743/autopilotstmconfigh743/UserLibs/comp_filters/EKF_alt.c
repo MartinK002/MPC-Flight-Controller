@@ -21,6 +21,27 @@ static const float Q12[EKF_NUM_STATES] = {
 };
 static const float rootR_baro = 8.6184f;
 
+void EKF_set_state_vector(float *xSet)
+{
+    memcpy(x_hat0, xSet, sizeof(x_hat0));
+}
+
+void EKF_get_state_vector(float *xGet)
+{
+    memcpy(xGet, x_hat0, sizeof(x_hat0));
+}
+
+void EKF_set_cov_root(float *SSet)
+{
+    memcpy(S0, SSet, sizeof(S0));
+}
+
+void EKF_get_cov_root(float *SGet)
+{
+    memcpy(SGet, S0, sizeof(S0));
+}
+
+
 static inline void quat_to_rotm(const float *q,
 								float *rotm)
 {
@@ -219,23 +240,15 @@ static inline void EKF_prior_update_covariance(const float *IMUMeasurements,
 	// computes S0*F'
 	for (size_t i = 0; i < EKF_NUM_STATES; i++)
 	{
-	        for (size_t j = 0; j < EKF_NUM_STATES; j++)
-	        {
-	            if (i > j) {
-	                // A[i][k] requires k >= i > j >= k for B[k][j],
-	                // so no valid k exists — C[i][j] stays 0
-	                continue;
-	            }
-
-	            // Only k in [i, j] contributes non-zero terms
-	            float sum = 0.0;
-	            for (int k = i; k <= j; k++) {
-	                sum += S0[IDX(i,j,EKF_NUM_STATES)] * jacobianTranspose[IDX(k,j,EKF_NUM_STATES)];
-	            }
-
-	            priorStackedMatrix[IDX(i,j, EKF_NUM_STATES)] = sum;
-	        }
-	 }
+	    for (size_t j = 0; j < EKF_NUM_STATES; j++)
+	    {
+	        float sum = 0.0f;
+	        size_t kmin = (i > j) ? i : j;          // k >= max(i,j)
+	        for (size_t k = kmin; k < EKF_NUM_STATES; k++)
+	            sum += S0[IDX(i,k,EKF_NUM_STATES)] * jacobianTranspose[IDX(k,j,EKF_NUM_STATES)];
+	        priorStackedMatrix[IDX(i,j,EKF_NUM_STATES)] = sum;
+	    }
+	}
 
 	for(size_t i = 0; i < EKF_NUM_STATES; i++)
 	{
@@ -266,7 +279,7 @@ static inline void EKF_prior_update_covariance(const float *IMUMeasurements,
 
 // ALTERNATE POS ONLY EKF
 EKF_status_enum_nav EKF_propagateSR_nav(const float *IMUMeasurements,
-									const float *quat)
+									    const float *quat)
 {
 	float rotm[9];
 	quat_to_rotm(quat, rotm);
@@ -329,6 +342,7 @@ EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR *singleMeasuremen
 		}
 	}
 
+
 	propagate_cov_SR(posteriorStackedMatrix,
 					 Bdim,
 					 Bdim,
@@ -341,6 +355,15 @@ EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR *singleMeasuremen
 									posteriorStackedMatrix,
 									EKF_SR_GPS_MEAS_DIM,
 									Bdim);
+
+
+    for(size_t r = 0; r < EKF_NUM_STATES; r++)
+	{
+		for(size_t c = 0; c < EKF_NUM_STATES; c++)
+		{
+			S0[IDX(r,c,EKF_NUM_STATES)] = posteriorStackedMatrix[IDX(r+EKF_SR_GPS_MEAS_DIM,c+EKF_SR_GPS_MEAS_DIM,Bdim)];
+		}
+	}
 
 	return EKF_NAV_OK;
 
