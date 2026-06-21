@@ -37,7 +37,7 @@ Qc_struct = {varVec_pos; varVec_vel; varVec_ba; varVec_bg; varVec_quat; varVec_w
 R_GPS = diag([2.9652^2 * ones(3,1); 0.0250^2 * ones(3,1)]);
 R_baro = diag(11.4336);
 R_pitot = diag([8.6184^2]);
-R_mag = diag([1.4533e-04; 1.0886e-04; 9.2992e-05])*10;
+R_mag = diag([1.4533e-04; 1.0886e-04; 9.2992e-05])*1;
 
 R_struct = {R_GPS, R_baro, R_pitot, R_mag};
 

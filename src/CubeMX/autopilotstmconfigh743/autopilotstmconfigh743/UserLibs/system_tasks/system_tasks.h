@@ -14,6 +14,7 @@
 #include "cmsis_os.h"
 #include "usbd_cdc_if.h"
 #include "mahoney.h"
+#include "nav_filt.h"
 
 #include "FreeRTOS.h"
 #include "queue.h"       // QueueHandle_t, xQueueCreate, xQueueSend etc
@@ -67,6 +68,7 @@ typedef enum
     GPSDebug,
 	EKFDebug,
 	mahDebug,
+	navDebug,
 } diag_msg_id;
 
 
@@ -118,6 +120,13 @@ typedef struct __attribute__((packed)){
 	float q[4];
 	uint32_t stack;
 } mah_debug_t;
+
+typedef struct __attribute__((packed)){
+	uint32_t timestamp_ms;
+	float pos[3];
+	float vel[3];
+	uint32_t stack;
+} nav_debug_t;
 
 
 extern QueueHandle_t imu_queue;

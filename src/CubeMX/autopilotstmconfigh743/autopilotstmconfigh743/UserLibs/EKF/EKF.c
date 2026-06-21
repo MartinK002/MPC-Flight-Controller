@@ -7,25 +7,25 @@ extern float GPS_HOME_ALT;
 static float x_hat0[EKF_NUM_NOM_STATES] = {0};
 static float S0[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
 
-void EKF_set_state_vector(const float *x_set)
-{
-	memcpy(x_hat0, x_set, sizeof(x_hat0));
-}
-
-void EKF_set_root_cov_matrix(const float *S_set)
-{
-	memcpy(S0, S_set, sizeof(S0));
-}
-
-void EKF_get_state_vector(float *x_get)
-{
-	memcpy(x_get, x_hat0, sizeof(x_hat0));
-}
-
-void EKF_get_root_cov_matrix(float *S_get)
-{
-	memcpy(S_get, S0, sizeof(S0));
-}
+//void EKF_set_state_vector(const float *x_set)
+//{
+//	memcpy(x_hat0, x_set, sizeof(x_hat0));
+//}
+//
+//void EKF_set_root_cov_matrix(const float *S_set)
+//{
+//	memcpy(S0, S_set, sizeof(S0));
+//}
+//
+//void EKF_get_state_vector(float *x_get)
+//{
+//	memcpy(x_get, x_hat0, sizeof(x_hat0));
+//}
+//
+//void EKF_get_root_cov_matrix(float *S_get)
+//{
+//	memcpy(S_get, S0, sizeof(S0));
+//}
 
 // conventions:
 // every covariance matrix (process or measurement noise) is set up as the root covariance matrix, except the gps measurement

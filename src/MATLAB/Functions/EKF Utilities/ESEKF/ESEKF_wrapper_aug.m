@@ -83,48 +83,48 @@ meas_cell = {};
 meas_enums = {};
 R_cell = {};
 % Measure and innovate based on sensor readings
-if(sample_time_GPS >= T_GPS)
-    sensorEnumerator = EKFSensorCall.GPS;
-    z_GPS = GPS_model(x_sim, T_GPS);
-    R = R_GPS;
-    sample_time_GPS = 0;
-    measurement = z_GPS;
+% if(sample_time_GPS >= T_GPS)
+%     sensorEnumerator = EKFSensorCall.GPS;
+%     z_GPS = GPS_model(x_sim, T_GPS);
+%     R = R_GPS;
+%     sample_time_GPS = 0;
+%     measurement = z_GPS;
+% 
+%     R_cell{end+1} = R;
+%     meas_cell{end+1} = measurement;
+%     meas_enums{end+1} = sensorEnumerator;
+%     %[x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
+%     %x_hat0 = x_hat;
+%     %P_prev = P;
+% end
 
-    R_cell{end+1} = R;
-    meas_cell{end+1} = measurement;
-    meas_enums{end+1} = sensorEnumerator;
-    %[x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
-    %x_hat0 = x_hat;
-    %P_prev = P;
-end
-
-if (sample_time_baro >= T_baro)
-    sensorEnumerator = EKFSensorCall.BAROMETER;
-    z_baro = bmp390_model(x_sim, T_baro);
-    R = R_baro;
-    sample_time_baro = 0;
-    measurement = z_baro;
-
-    R_cell{end+1} = R;
-    meas_cell{end+1} = measurement;
-    meas_enums{end+1} = sensorEnumerator;
-    %[x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
-    %x_hat0 = x_hat;
-    %P_prev = P;
-end
-
-
-if (sample_time_pitot >= T_pitot)
-    sensorEnumerator = EKFSensorCall.PITOT;
-    z_pitot = pitot_model(x_sim, wind_sim, T_pitot);
-    R = R_pitot;
-    sample_time_pitot = 0;
-    measurement = z_pitot;
-
-    R_cell{end+1} = R;
-    meas_cell{end+1} = measurement;
-    meas_enums{end+1} = sensorEnumerator;
-end
+% if (sample_time_baro >= T_baro)
+%     sensorEnumerator = EKFSensorCall.BAROMETER;
+%     z_baro = bmp390_model(x_sim, T_baro);
+%     R = R_baro;
+%     sample_time_baro = 0;
+%     measurement = z_baro;
+% 
+%     R_cell{end+1} = R;
+%     meas_cell{end+1} = measurement;
+%     meas_enums{end+1} = sensorEnumerator;
+%     %[x_hat, P] = ESEKF_innovate(x_hat0, measurement, P_prev, R, sensorEnumerator);
+%     %x_hat0 = x_hat;
+%     %P_prev = P;
+% end
+% 
+% 
+% if (sample_time_pitot >= T_pitot)
+%     sensorEnumerator = EKFSensorCall.PITOT;
+%     z_pitot = pitot_model(x_sim, wind_sim, T_pitot);
+%     R = R_pitot;
+%     sample_time_pitot = 0;
+%     measurement = z_pitot;
+% 
+%     R_cell{end+1} = R;
+%     meas_cell{end+1} = measurement;
+%     meas_enums{end+1} = sensorEnumerator;
+% end
 
 if (sample_time_mag >= T_mag)
     sensorEnumerator = EKFSensorCall.MAGNETOMETER;

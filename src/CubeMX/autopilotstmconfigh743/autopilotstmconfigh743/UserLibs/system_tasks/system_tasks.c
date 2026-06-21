@@ -21,6 +21,7 @@ QueueHandle_t gps_queue  = NULL;
 QueueHandle_t mag_queue  = NULL;
 QueueHandle_t ekf_queue  = NULL;
 QueueHandle_t mah_queue = NULL;
+QueueHandle_t nav_queue = NULL;
 
 SemaphoreHandle_t telem_semaphore = NULL;
 SemaphoreHandle_t ekf_semaphore = NULL;
@@ -86,8 +87,9 @@ void task_init(void *args)
     baro_queue = xQueueCreate(1, sizeof(baro_measurement_t));
     gps_queue  = xQueueCreate(1, sizeof(gps_measurement_t));
     mag_queue  = xQueueCreate(1, sizeof(mag_measurement_t));
-    ekf_queue  = xQueueCreate(1, sizeof(ekf_debug_t));
-    mah_queue  = xQueueCreate(1, sizeof(mah_debug_t));
+    //ekf_queue  = xQueueCreate(1, sizeof(ekf_debug_t));
+    //mah_queue  = xQueueCreate(1, sizeof(mah_debug_t));
+    nav_queue  = xQueueCreate(1, sizeof(nav_debug_t));
     
     telem_semaphore = xSemaphoreCreateBinary();
     ekf_semaphore = xSemaphoreCreateBinary();
@@ -122,48 +124,50 @@ void task_init(void *args)
     send_diag_msg(magDiag, &payload, sizeof(payload));
 #endif
 
-float q[4] = {1, 0, 0, 0};
-form_initial_orientation(q);
+	float q[4] = {1, 0, 0, 0};
+	form_initial_orientation(q);
 
-mah_set_quat(q);
+	mah_set_quat(q);
 
     // wait for GPS fix to be acquired
 #if GPS_EN == 1
-//    float posNED[3] = {0};
-//    float velNED[3] = {0};
-//    float R_GPS[12] = {0};
-//    gps_epoch_t gpsEpoch;
-//    gps_cov_status covStatus;
-//    gps_pvt_status pvtStatus;
-//    uint16_t cnt = 0;
-//    while(1)
-//    {
-//        // pair nav and cov messages into staging container
-//        gps_process_pairing();
-//        if(gps_get_epoch(&gpsEpoch)) // get current epoch from staging container if present and verify fix,
-//        {                            // repeat until fix acquired
-//            pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
-//
-//            if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
-//            {
-//                payload = (uint8_t)pvtStatus;
-//                send_diag_msg(GPSDiag, &payload, sizeof(payload));
-//                covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
-//                if(covStatus != GPS_COV_OK)
-//                {
-//                	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
-//
-//                }
-//                cnt++;
-//                if(cnt >= 40)
-//                	break;
-//            }
-//            else
-//                HAL_Delay(1000);
-//        }
-//        else
-//            HAL_Delay(100);
-//    }
+    float posNED[3] = {0};
+    float velNED[3] = {0};
+    float R_GPS[12] = {0};
+    gps_epoch_t gpsEpoch;
+    gps_cov_status covStatus;
+    gps_pvt_status pvtStatus;
+    uint16_t cnt = 0;
+    while(1)
+    {
+        // pair nav and cov messages into staging container
+        gps_process_pairing();
+        if(gps_get_epoch(&gpsEpoch)) // get current epoch from staging container if present and verify fix,
+        {                            // repeat until fix acquired
+            pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
+
+            if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
+            {
+                payload = (uint8_t)pvtStatus;
+                send_diag_msg(GPSDiag, &payload, sizeof(payload));
+                covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
+                if(covStatus != GPS_COV_OK)
+                {
+                	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
+
+                }
+                cnt++;
+                if(cnt >= 40)
+                	break;
+            }
+            else
+                HAL_Delay(1000);
+        }
+        else
+            HAL_Delay(100);
+    }
+
+    //nav_filt_set_pos_vel(posNED, velNED);
 
     // after 5s of healthy lock, get better data
 //    osDelay(pdMS_TO_TICKS(10000));
@@ -273,7 +277,7 @@ void task_imu(void *args)
         xQueueOverwrite(imu_queue, &meas);
         //xSemaphoreGive(ekf_semaphore);
         xSemaphoreGive(mah_semaphore);
-        xSemaphoreGive(telem_semaphore);
+        //xSemaphoreGive(telem_semaphore);
 
         IMUStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         meas.stack = IMUStackData;
@@ -375,7 +379,8 @@ void task_telemetry(void *args)
     gps_measurement_t  gps_meas;
     mag_measurement_t mag_meas;
     ekf_debug_t ekf_debug;
-    mah_debug_t mah_debug;
+    //mah_debug_t mah_debug;
+    nav_debug_t nav_debug;
 
     while(1)
     {
@@ -411,15 +416,20 @@ void task_telemetry(void *args)
         }
 #endif
         
-        if(xQueuePeek(ekf_queue, &ekf_debug, 0) == pdTRUE)
-        {
-        	send_diag_msg(EKFDebug, (uint8_t*)&ekf_debug, sizeof(ekf_debug));
-        }
+//        if(xQueuePeek(ekf_queue, &ekf_debug, 0) == pdTRUE)
+//        {
+//        	send_diag_msg(EKFDebug, (uint8_t*)&ekf_debug, sizeof(ekf_debug));
+//        }
 
-        if(xQueuePeek(mah_queue, &mah_debug, 0) == pdTRUE)
-        {
-        	send_diag_msg(mahDebug,(uint8_t*)&mah_debug, sizeof(mah_debug));
-        }
+//        if(xQueuePeek(mah_queue, &mah_debug, 0) == pdTRUE)
+//        {
+//        	send_diag_msg(mahDebug,(uint8_t*)&mah_debug, sizeof(mah_debug));
+//        }
+
+        if(xQueuePeek(nav_queue, &nav_debug, 0) == pdTRUE)
+		{
+			send_diag_msg(navDebug,(uint8_t*)&nav_debug, sizeof(nav_debug));
+		}
 
         USBStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         if(USBStackData < USBMinStackData)
@@ -582,9 +592,14 @@ void task_mah(void *args)
 {
 	imu_measurement_t imu_meas;
 	mag_measurement_t mag_meas = {0};
+	gps_measurement_t gps_meas = {0};
 	bool magAvailable = false;
+	bool gpsAvailable = false;
 
-	mah_debug_t mah_debug;
+	//mah_debug_t mah_debug = {0};
+	nav_debug_t nav_debug = {0};
+
+	float quat[4];
 
 	while(1)
 	{
@@ -592,6 +607,8 @@ void task_mah(void *args)
 
 		if(xQueueReceive(imu_queue, &imu_meas, 0) == pdTRUE)
 		{
+			mah_get_quat(quat);
+
 			if(xQueueReceive(mag_queue, &mag_meas, 0) == pdTRUE)
 			{
 				magAvailable = true;
@@ -600,13 +617,37 @@ void task_mah(void *args)
 			mah_propagate(imu_meas.IMUMeasurements, mag_meas.mag, magAvailable);
 			magAvailable = false;
 
-			mah_get_quat(mah_debug.q);
-			mah_debug.timestamp_ms = HAL_GetTick();
-			mah_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+//			mah_get_quat(mah_debug.q);
+//			mah_debug.timestamp_ms = HAL_GetTick();
+//
+//			xQueueOverwrite(mah_queue, &mah_debug);
+//			xSemaphoreGive(telem_semaphore);
 
-			xQueueOverwrite(mah_queue, &mah_debug);
+			if(xQueueReceive(gps_queue, &gps_meas, 0) == pdTRUE)
+			{
+				gpsAvailable = true;
+			}
+
+
+			nav_filt(imu_meas.IMUMeasurements,
+					 gps_meas.posNED,
+					 gps_meas.velNED,
+					 quat,
+					 gpsAvailable);
+			gpsAvailable = false;
+
+
+			nav_debug.timestamp_ms = HAL_GetTick();
+			nav_filt_get_pos_vel(nav_debug.pos, nav_debug.vel);
+
+			//mah_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+			nav_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+
+			xQueueOverwrite(nav_queue, &nav_debug);
 			xSemaphoreGive(telem_semaphore);
+
 		}
+
 
 
 

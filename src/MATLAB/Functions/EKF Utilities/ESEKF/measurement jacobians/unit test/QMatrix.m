@@ -3,11 +3,11 @@ clear all
 close all
 
 varVec_pos = zeros(3,1);    % δp process noise
-varVec_vel = [0.0048; 0.0044; 0.0045]; % δv process noise = var(accelerometer)
-varVec_quat = [0.0006; 0.0007; 0.0011]*0.01; % δθ process noise = var(gyroscope)
-varVec_ba = [4.797e-07; 4.476e-07; 4.528e-07]; % δb_a process noise = var(b_a)
-varVec_bg = [7.264e-08; 8.729e-08; 1.258e-07]; % δb_g process noise = var(b_g)
-varVec_bm = [4.797e-07; 4.476e-07; 4.528e-07]; % unknown but copied from ba
+varVec_vel = [0.0047; 0.0043; 0.0040]; % δv process noise = var(accelerometer)
+varVec_quat = [0.563160408241672e-4; 0.768267587630432e-4; 0.947113444800123e-4]; % δθ process noise = var(gyroscope)
+varVec_ba = [1e-3; 1e-3; 1e-3]; % δb_a process noise = var(b_a)
+varVec_bg = [1e-3; 1e-3; 1e-3]; % δb_g process noise = var(b_g)
+varVec_bm = [1e-3; 1e-3; 1e-3]; % unknown but copied from ba
 varVec_b = 1e-3;
 
 cell = {varVec_pos, varVec_vel, varVec_quat, varVec_ba, varVec_bg, varVec_bm, varVec_b};

@@ -1,7 +1,3 @@
-../UserLibs/EKF/EKF.c:10:6:EKF_set_state_vector	1
-../UserLibs/EKF/EKF.c:15:6:EKF_set_root_cov_matrix	1
-../UserLibs/EKF/EKF.c:20:6:EKF_get_state_vector	1
-../UserLibs/EKF/EKF.c:25:6:EKF_get_root_cov_matrix	1
 ../UserLibs/EKF/EKF.c:258:20:EKF_get_sys_jacobian	1
 ../UserLibs/EKF/EKF.c:372:20:EKF_prior_update_xhat	6
 ../UserLibs/EKF/EKF.c:456:20:EKF_precompute_attitude_cache	1

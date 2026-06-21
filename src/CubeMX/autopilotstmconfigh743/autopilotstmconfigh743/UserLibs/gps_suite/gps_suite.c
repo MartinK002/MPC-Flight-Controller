@@ -337,7 +337,7 @@ gps_cov_status gps_get_cov_matrix_from_nav_pvt(ubx_nav_pvt_t *nav, ubx_nav_cov_t
     }
 }
 
-float GPS_HOME_ALT = ALT_ASL;
+float GPS_HOME_ALT = 0.0f;
 
 gps_pvt_status gps_get_nav_data(ubx_nav_pvt_t *nav, float *posNED, float *velNED)
 {

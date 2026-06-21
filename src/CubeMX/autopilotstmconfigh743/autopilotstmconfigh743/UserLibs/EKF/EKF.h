@@ -184,10 +184,10 @@ typedef struct
 
 
 // FUNCTIONS
-void EKF_set_state_vector(const float *x_set);
-void EKF_set_root_cov_matrix(const float *S_set);
-void EKF_get_state_vector(float *x_get);
-void EKF_get_root_cov_matrix(float *S_get);
+//void EKF_set_state_vector(const float *x_set);
+//void EKF_set_root_cov_matrix(const float *S_set);
+//void EKF_get_state_vector(float *x_get);
+//void EKF_get_root_cov_matrix(float *S_get);
 // SREKF STUFF
 //EKF_status_enum EKF_wrapper_SR(const bool initialize,
 //                               const float *x_hat_init,
@@ -201,4 +201,6 @@ void EKF_get_root_cov_matrix(float *S_get);
 EKF_status_enum EKF_propagateSR(const float *IMUMeasurements);
 
 EKF_status_enum EKF_innovateSR(const EKF_measurement_SR *singleMeasurement);
+
+
 #endif
