@@ -2311,6 +2311,8 @@ Discarded input sections
  .rodata.Q12    0x00000000       0x28 ./UserLibs/comp_filters/EKF_alt.o
  .rodata.rootR_baro
                 0x00000000        0x4 ./UserLibs/comp_filters/EKF_alt.o
+ .rodata.rootR_baro_alt
+                0x00000000        0x4 ./UserLibs/comp_filters/EKF_alt.o
  .text.EKF_set_state_vector
                 0x00000000       0x20 ./UserLibs/comp_filters/EKF_alt.o
  .text.EKF_get_state_vector
@@ -2335,16 +2337,18 @@ Discarded input sections
                 0x00000000      0x2dc ./UserLibs/comp_filters/EKF_alt.o
  .text.EKF_update_baro_SR
                 0x00000000      0x2b0 ./UserLibs/comp_filters/EKF_alt.o
- .debug_info    0x00000000      0xc02 ./UserLibs/comp_filters/EKF_alt.o
+ .text.EKF_update_baro_alt_SR
+                0x00000000      0x2ac ./UserLibs/comp_filters/EKF_alt.o
+ .debug_info    0x00000000      0xd49 ./UserLibs/comp_filters/EKF_alt.o
  .debug_abbrev  0x00000000      0x212 ./UserLibs/comp_filters/EKF_alt.o
  .debug_aranges
-                0x00000000       0x78 ./UserLibs/comp_filters/EKF_alt.o
+                0x00000000       0x80 ./UserLibs/comp_filters/EKF_alt.o
  .debug_rnglists
-                0x00000000       0x5c ./UserLibs/comp_filters/EKF_alt.o
- .debug_line    0x00000000      0xb88 ./UserLibs/comp_filters/EKF_alt.o
- .debug_str     0x00000000      0x669 ./UserLibs/comp_filters/EKF_alt.o
+                0x00000000       0x63 ./UserLibs/comp_filters/EKF_alt.o
+ .debug_line    0x00000000      0xc86 ./UserLibs/comp_filters/EKF_alt.o
+ .debug_str     0x00000000      0x6ad ./UserLibs/comp_filters/EKF_alt.o
  .comment       0x00000000       0x44 ./UserLibs/comp_filters/EKF_alt.o
- .debug_frame   0x00000000      0x1f4 ./UserLibs/comp_filters/EKF_alt.o
+ .debug_frame   0x00000000      0x220 ./UserLibs/comp_filters/EKF_alt.o
  .ARM.attributes
                 0x00000000       0x2e ./UserLibs/comp_filters/EKF_alt.o
  .text          0x00000000        0x0 ./UserLibs/comp_filters/mahoney.o

@@ -20,6 +20,7 @@ static const float Q12[EKF_NUM_STATES] = {
 		1e-1
 };
 static const float rootR_baro = 8.6184f;
+static const float rootR_baro_alt = 1.0f;
 
 void EKF_set_state_vector(float *xSet)
 {
@@ -429,6 +430,80 @@ EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR *singleMeasureme
 									posteriorStackedMatrix,
 									EKF_SR_BARO_MEAS_DIM,
 									Bdim);
+
+	return EKF_NAV_OK;
+
+}
+
+
+EKF_status_enum_nav EKF_update_baro_alt_SR(const EKF_measurement_SR *singleMeasurement)
+{
+
+	// get residual
+	float r[EKF_SR_MAX_MEAS_DIM] = {0};
+	float y_hat = x_hat0[2];
+	//float c1 = TEMP_LAPSE/T0;
+	float oneOverc1 = T0/TEMP_LAPSE;
+	//float c2 = ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE);
+	float oneOverc2 = (GAS_CONST*TEMP_LAPSE)/ACCEL_DUE_GRAV;
+	//float y_hat = PRESS_ASL * powf((1.0f - c1 * (h)), c2);
+	float measPress = singleMeasurement->y[0];
+	float y = (powf((measPress/PRESS_ASL), oneOverc2) - 1.0f) * oneOverc1;
+
+	r[0] = y - y_hat;
+
+
+	// forms rootR block from precomputed root array
+	const uint8_t Bdim = EKF_NUM_STATES + EKF_SR_BARO_MEAS_DIM;
+	float posteriorStackedMatrix[(EKF_NUM_STATES + EKF_SR_BARO_MEAS_DIM) * (EKF_NUM_STATES + EKF_SR_BARO_MEAS_DIM)] = {0};
+	posteriorStackedMatrix[0] = rootR_baro_alt;
+
+	// forms rootP*H_baro' block;
+	// H_baro = [0 0 1 0 0 0 0 0 0 1] so S0*H_baro' is i-th rown 2nd col + i-th row 9th col
+	// elements summed for every row.
+	for(size_t i = 0; i < EKF_NUM_STATES; i++)
+	{
+		posteriorStackedMatrix[IDX(i+EKF_SR_BARO_MEAS_DIM,0, Bdim)] =
+		S0[IDX(i, 2, EKF_NUM_STATES)] + S0[IDX(i, 9, EKF_NUM_STATES)];
+	}
+
+	// rest is assignment
+	for (size_t i = EKF_SR_BARO_MEAS_DIM + 3; i < Bdim; i++)
+	{
+		posteriorStackedMatrix[IDX(i, 0, Bdim)] = S0[IDX(i-EKF_SR_BARO_MEAS_DIM, EKF_NUM_STATES-EKF_SR_BARO_MEAS_DIM, EKF_NUM_STATES)];
+	}
+
+	// forms rootP (S0) block
+	for(size_t i = 0; i < EKF_NUM_STATES; i++)
+	{
+		for(size_t j = i; j < EKF_NUM_STATES; j++)
+		{
+			posteriorStackedMatrix[IDX(i + EKF_SR_BARO_MEAS_DIM, j + EKF_SR_BARO_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_STATES)];
+		}
+	}
+
+
+	propagate_cov_SR(posteriorStackedMatrix,
+					 Bdim,
+					 Bdim,
+					 EKF_SR_BARO_MEAS_DIM,
+					 Bdim-1,
+					 0,
+					 0);
+
+
+	EKF_posterior_update_states_nav(r,
+									posteriorStackedMatrix,
+									EKF_SR_BARO_MEAS_DIM,
+									Bdim);
+
+	for(size_t i = 0; i < EKF_NUM_STATES; i++)
+	{
+		for(size_t j = 0; j < EKF_NUM_STATES; j++)
+		{
+			S0[IDX(i,j, EKF_NUM_STATES)] = posteriorStackedMatrix[IDX(i+EKF_SR_BARO_MEAS_DIM, j+EKF_SR_BARO_MEAS_DIM, Bdim)];
+		}
+	}
 
 	return EKF_NAV_OK;
 

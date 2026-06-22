@@ -123,4 +123,6 @@ EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR *singleMeasuremen
 
 EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR *singleMeasurement);
 
+EKF_status_enum_nav EKF_update_baro_alt_SR(const EKF_measurement_SR *singleMeasurement);
+
 #endif
