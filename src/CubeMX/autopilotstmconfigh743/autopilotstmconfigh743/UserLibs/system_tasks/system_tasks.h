@@ -5,7 +5,7 @@
 #include <string.h>
 #include <stdbool.h>
 
-#include "EKF.h"
+//#include "EKF.h"
 #include "ICM_suite.h"
 #include "BMP390_suite.h"
 #include "LIS3MDL_suite.h"
@@ -15,6 +15,7 @@
 #include "usbd_cdc_if.h"
 #include "mahoney.h"
 #include "nav_filt.h"
+#include "EKF_alt.h"
 
 #include "FreeRTOS.h"
 #include "queue.h"       // QueueHandle_t, xQueueCreate, xQueueSend etc
@@ -154,7 +155,6 @@ void task_baro(void *args);
 void task_gps(void *args);
 void task_mag(void *args);
 void task_telemetry(void *args);
-void task_ekf(void *args);
 void task_mah(void *args);
 
 

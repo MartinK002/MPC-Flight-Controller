@@ -87,8 +87,6 @@ void task_init(void *args)
     baro_queue = xQueueCreate(1, sizeof(baro_measurement_t));
     gps_queue  = xQueueCreate(1, sizeof(gps_measurement_t));
     mag_queue  = xQueueCreate(1, sizeof(mag_measurement_t));
-    //ekf_queue  = xQueueCreate(1, sizeof(ekf_debug_t));
-    //mah_queue  = xQueueCreate(1, sizeof(mah_debug_t));
     nav_queue  = xQueueCreate(1, sizeof(nav_debug_t));
     
     telem_semaphore = xSemaphoreCreateBinary();
@@ -167,47 +165,19 @@ void task_init(void *args)
             HAL_Delay(100);
     }
 
-    //nav_filt_set_pos_vel(posNED, velNED);
+    float SSet[EKF_NUM_STATES*EKF_NUM_STATES] = {0};
+    SSet[IDX(0,0,EKF_NUM_STATES)] = 1.0f;
+    SSet[IDX(1,1,EKF_NUM_STATES)] = 1.0f;
+    SSet[IDX(2,2,EKF_NUM_STATES)] = 1.0f;
+    SSet[IDX(3,3,EKF_NUM_STATES)] = 0.5f;
+    SSet[IDX(4,4,EKF_NUM_STATES)] = 0.5f;
+    SSet[IDX(5,5,EKF_NUM_STATES)] = 0.5f;
+    SSet[IDX(6,6,EKF_NUM_STATES)] = 0.01f;
+    SSet[IDX(7,7,EKF_NUM_STATES)] = 0.01f;
+    SSet[IDX(8,8,EKF_NUM_STATES)] = 0.01f;
+    SSet[IDX(9,9,EKF_NUM_STATES)] = 1.0f;
 
-    // after 5s of healthy lock, get better data
-//    osDelay(pdMS_TO_TICKS(10000));
-//    while(1)
-//        {
-//            gps_process_pairing();
-//            if(gps_get_epoch(&gpsEpoch))
-//            {
-//                gps_pvt_status pvtStatus = gps_get_nav_data(&gpsEpoch.nav, posNED, velNED);
-//
-//                if(pvtStatus != GPS_PVT_BAD_SOL_NO_FIX)
-//                {
-//                    payload = (uint8_t)pvtStatus;
-//                    send_diag_msg(GPSDiag, &payload, sizeof(payload));
-//                    gps_cov_status covStatus = gps_get_cov_matrix_from_nav_cov(&gpsEpoch.cov, R_GPS);
-//                    if(covStatus != GPS_COV_OK)
-//                    	covStatus = gps_get_cov_matrix_from_nav_pvt(&gpsEpoch.nav, &gpsEpoch.cov, R_GPS);
-//
-//                    break;
-//                }
-//                else
-//                    HAL_Delay(1000);
-//            }
-//            else
-//                HAL_Delay(100);
-//        }
-
-    // calculate static measurement inaccuracy of barometer sensor
-//    float hMSL = (float)(gpsEpoch.nav.hMSL) / 1000;
-//    float sensorPress = BMP390_read_pres();
-//    float barometerBiasVal = sensorPress -
-//    		PRESS_ASL * powf((1.0f - TEMP_LAPSE/T0 * (hMSL)), (ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE)));
-//    set_gps_origin_height(hMSL);
-    //float barometerBiasVal = 0.0f;
-
-    // inizialize EKF states and root covariance matrix
-
-//    apply_state_vector_configuration(posNED, velNED, q, barometerBiasVal);
-//
-//    apply_root_cov_configuration(R_GPS);
+    EKF_set_cov_root(SSet);
 
 #endif
 
@@ -239,14 +209,10 @@ void task_init(void *args)
         .stack_size = 2048,
         .priority   = osPriorityLow
     };
-//    const osThreadAttr_t ekf_attr = {
-//    		.name = "task_EKF",
-//			.stack_size = 20000,
-//			.priority = osPriorityAboveNormal
-//    };
+
     const osThreadAttr_t mah_attr = {
     		.name = "task_mah",
-			.stack_size = 4000,
+			.stack_size = 20000,
 			.priority = osPriorityAboveNormal
     };
 
@@ -256,7 +222,6 @@ void task_init(void *args)
     osThreadNew(task_gps,       NULL, &gps_attr);
     osThreadNew(task_mag,       NULL, &mag_attr);
     osThreadNew(task_telemetry, NULL, &telem_attr);
-    //osThreadNew(task_ekf,       NULL, &ekf_attr);
     osThreadNew(task_mah,       NULL, &mah_attr);
 
     rtosRunning = true;
@@ -286,12 +251,15 @@ void task_imu(void *args)
     }
 }
 
+bool gpsReady = false;
 void task_gps(void *args)
 {
     gps_measurement_t meas;
     gps_epoch_t gpsEpoch;
     gps_pvt_status pvtStatus;
     gps_cov_status covStatus;
+
+    uint32_t gpsTime = HAL_GetTick();
     while(1)
     {
         gps_process_pairing();
@@ -325,6 +293,33 @@ void task_gps(void *args)
 
         gpsStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         meas.stack = gpsStackData;
+
+        if(!gpsReady)
+        {
+
+        	if((HAL_GetTick() - gpsTime) >= 30000)
+        	{
+        		baro_measurement_t baroMeas;
+        		gpsReady = true;
+        		if(xQueuePeek(baro_queue, &baroMeas, 0) == pdTRUE)
+        		{
+					float c1rec = T0/TEMP_LAPSE;
+					float c2rec = (GAS_CONST*TEMP_LAPSE)/ACCEL_DUE_GRAV;
+					float baroBias = (powf(baroMeas.pressure/PRESS_ASL, c2rec) - 1.0f) * c1rec - meas.posNED[2];
+					float xSet[EKF_NUM_STATES] = {meas.posNED[0],
+												  meas.posNED[1],
+												  meas.posNED[2],
+												  0.0f,
+												  0.0f,
+												  0.0f,
+												  BA_X0,
+												  BA_Y0,
+												  BA_Z0,
+												  baroBias};
+					EKF_set_state_vector(xSet);
+        		}
+        	}
+        }
 
         vTaskDelay(pdMS_TO_TICKS(GPS_TASK_PERIOD));
     }
@@ -441,160 +436,13 @@ void task_telemetry(void *args)
 
 }
 
-bool ekfFucked = false;
-void task_ekf(void *args)
-{
-	EKF_status_enum ekfStatus;
-	EKF_measurement_SR ekfMeasurement = {0};
-
-	imu_measurement_t imu_meas;
-	mag_measurement_t mag_meas;
-	gps_measurement_t gps_meas;
-
-	//float magReciprocal;
-
-	ekf_debug_t ekf_debug;
-
-	while(1)
-	{
-		uint32_t time0 = HAL_GetTick();
-		xSemaphoreTake(ekf_semaphore, portMAX_DELAY);
-
-		if(xQueueReceive(imu_queue, &imu_meas, 0) == pdTRUE)
-		{
-
-			ekfStatus = EKF_propagateSR(imu_meas.IMUMeasurements);
-
-
-			if(xQueueReceive(gps_queue, &gps_meas, 0) == pdTRUE)
-			{
-				if(gps_meas.fix_type == GPS_PVT_3D_SOL)
-				{
-					// pos update
-					ekfMeasurement.y[0] = gps_meas.posNED[0];// * magReciprocal;
-					ekfMeasurement.y[1] = gps_meas.posNED[1];// * magReciprocal;
-					ekfMeasurement.y[2] = gps_meas.posNED[2];// * magReciprocal;
-					ekfMeasurement.R[IDX(0,0,3)] = 2.0f;
-					ekfMeasurement.R[IDX(0,1,3)] = 0.0f;
-					ekfMeasurement.R[IDX(1,0,3)] = 0.0f;
-					ekfMeasurement.R[IDX(0,2,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,0,3)] = 0.0f;
-					ekfMeasurement.R[IDX(1,1,3)] = 2.0f;
-					ekfMeasurement.R[IDX(1,2,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,1,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,2,3)] = 2.0f;
-					ekfMeasurement.dim = 3;
-					ekfMeasurement.measurementType = EKF_SR_MEAS_GPS_P;
-
-					ekfStatus = EKF_innovateSR(&ekfMeasurement);
-
-					// vel update
-					ekfMeasurement.y[0] = gps_meas.velNED[0];// * magReciprocal;
-					ekfMeasurement.y[1] = gps_meas.velNED[1];// * magReciprocal;
-					ekfMeasurement.y[2] = gps_meas.velNED[2];// * magReciprocal;
-					ekfMeasurement.R[IDX(0,0,3)] = 0.1f;
-					ekfMeasurement.R[IDX(0,1,3)] = 0.0f;
-					ekfMeasurement.R[IDX(1,0,3)] = 0.0f;
-					ekfMeasurement.R[IDX(0,2,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,0,3)] = 0.0f;
-					ekfMeasurement.R[IDX(1,1,3)] = 0.1f;
-					ekfMeasurement.R[IDX(1,2,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,1,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,2,3)] = 0.1f;
-					ekfMeasurement.dim = 3;
-					ekfMeasurement.measurementType = EKF_SR_MEAS_GPS_V;
-
-					ekfStatus = EKF_innovateSR(&ekfMeasurement);
-				}
-
-				else if(gps_meas.fix_type == GPS_PVT_2D_SOL)
-				{
-					// pos update 2D case
-					ekfMeasurement.y[0] = gps_meas.posNED[0];// * magReciprocal;
-					ekfMeasurement.y[1] = gps_meas.posNED[1];// * magReciprocal;
-					ekfMeasurement.y[2] = 0.0f;// * magReciprocal;
-					ekfMeasurement.R[IDX(0,0,3)] = 0.01f;
-					ekfMeasurement.R[IDX(0,1,3)] = 0.0f;
-					ekfMeasurement.R[IDX(1,0,3)] = 0.0f;
-					ekfMeasurement.R[IDX(0,2,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,0,3)] = 0.0f;
-					ekfMeasurement.R[IDX(1,1,3)] = 0.01f;
-					ekfMeasurement.R[IDX(1,2,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,1,3)] = 0.0f;
-					ekfMeasurement.R[IDX(2,2,3)] = 0.0f;
-					ekfMeasurement.dim = 2;
-					ekfMeasurement.measurementType = EKF_SR_MEAS_GPS_P_2D;
-
-  					ekfStatus = EKF_innovateSR(&ekfMeasurement);
-//
-//					// vel update 2D case
-//					ekfMeasurement.y[0] = gps_meas.velNED[0];// * magReciprocal;
-//					ekfMeasurement.y[1] = gps_meas.velNED[1];// * magReciprocal;
-//					ekfMeasurement.y[2] = 0.0f;// * magReciprocal;
-//					ekfMeasurement.R[IDX(0,0,3)] = gps_meas.cov[6];
-//					ekfMeasurement.R[IDX(0,1,3)] = gps_meas.cov[7];
-//					ekfMeasurement.R[IDX(1,0,3)] = gps_meas.cov[7];
-//					ekfMeasurement.R[IDX(0,2,3)] = 0.0f;
-//					ekfMeasurement.R[IDX(2,0,3)] = 0.0f;
-//					ekfMeasurement.R[IDX(1,1,3)] = gps_meas.cov[9];
-//					ekfMeasurement.R[IDX(1,2,3)] = 0.0f;
-//					ekfMeasurement.R[IDX(2,1,3)] = 0.0f;
-//					ekfMeasurement.R[IDX(2,2,3)] = 0.0f;
-//					ekfMeasurement.dim = 2;
-//					ekfMeasurement.measurementType = EKF_SR_MEAS_GPS_V_2D;
-//
-//					ekfStatus = EKF_innovateSR(&ekfMeasurement);
-				}
-			}
-
-//			if(xQueueReceive(mag_queue, &mag_meas, 0) == pdTRUE)
-//			{
-//				// normalize mag measurement
-////				magReciprocal = 1.0f / sqrtf(mag_meas.mag[0]*mag_meas.mag[0]
-////									       + mag_meas.mag[1]*mag_meas.mag[1]
-////										   + mag_meas.mag[2]*mag_meas.mag[2]);
-//
-//				ekfMeasurement.y[0] = mag_meas.mag[0];// * magReciprocal;
-//				ekfMeasurement.y[1] = mag_meas.mag[1];// * magReciprocal;
-//				ekfMeasurement.y[2] = mag_meas.mag[2];// * magReciprocal;
-//				ekfMeasurement.dim = 3;
-//				ekfMeasurement.measurementType = EKF_SR_MEAS_MAG;
-//
-//				ekfStatus = EKF_innovateSR(&ekfMeasurement);
-//
-//				if(ekfStatus != EKF_OK)
-//				{
-//					// graceful exit
-//					ekfFucked = true;
-//				}
-//			}
-		}
-
-		EKF_get_state_vector(ekf_debug.x_hat);
-		ekf_debug.timestamp_ms = HAL_GetTick();
-		uint32_t time1 = HAL_GetTick() - time0;
-
-		xQueueOverwrite(ekf_queue, &ekf_debug);
-		EKFStackData = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
-		ekf_debug.stack = EKFStackData;
-
-		xSemaphoreGive(telem_semaphore);
-
-
-
-	}
-}
-
-
-
-
 void task_mah(void *args)
 {
 	imu_measurement_t imu_meas;
 	mag_measurement_t mag_meas = {0};
 	gps_measurement_t gps_meas = {0};
+	baro_measurement_t baro_meas = {0};
 	bool magAvailable = false;
-	bool gpsAvailable = false;
 
 	//mah_debug_t mah_debug = {0};
 	nav_debug_t nav_debug = {0};
@@ -622,29 +470,74 @@ void task_mah(void *args)
 //
 //			xQueueOverwrite(mah_queue, &mah_debug);
 //			xSemaphoreGive(telem_semaphore);
-
-			if(xQueueReceive(gps_queue, &gps_meas, 0) == pdTRUE)
+			if(gpsReady)
 			{
-				gpsAvailable = true;
+				EKF_propagateSR_nav(imu_meas.IMUMeasurements, quat);
+
+				if(xQueueReceive(gps_queue, &gps_meas, 0) == pdTRUE)
+				{
+					EKF_measurement_SR_nav y_gps = {0};
+					y_gps.y[0] = gps_meas.posNED[0];
+					y_gps.y[1] = gps_meas.posNED[1];
+					y_gps.y[2] = gps_meas.posNED[2];
+					y_gps.y[3] = gps_meas.velNED[0];
+					y_gps.y[4] = gps_meas.velNED[1];
+					y_gps.y[5] = gps_meas.velNED[2];
+
+					y_gps.R[IDX(0,0,6)] = gps_meas.cov[0];
+					y_gps.R[IDX(0,1,6)] = gps_meas.cov[1];
+					y_gps.R[IDX(1,0,6)] = gps_meas.cov[1]; // transpose
+					y_gps.R[IDX(0,2,6)] = gps_meas.cov[2];
+					y_gps.R[IDX(2,0,6)] = gps_meas.cov[2]; // transpose
+
+					y_gps.R[IDX(1,1,6)] = gps_meas.cov[3];
+					y_gps.R[IDX(1,2,6)] = gps_meas.cov[4];
+					y_gps.R[IDX(2,1,6)] = gps_meas.cov[4]; // transpose
+					y_gps.R[IDX(2,2,6)] = gps_meas.cov[5];
+
+					y_gps.R[IDX(3,3,6)] = gps_meas.cov[6];
+					y_gps.R[IDX(3,4,6)] = gps_meas.cov[7];
+					y_gps.R[IDX(4,3,6)] = gps_meas.cov[7]; // transpose
+					y_gps.R[IDX(3,5,6)] = gps_meas.cov[8];
+					y_gps.R[IDX(5,3,6)] = gps_meas.cov[8]; // transpose
+
+					y_gps.R[IDX(4,4,6)] = gps_meas.cov[9];
+					y_gps.R[IDX(4,5,6)] = gps_meas.cov[10];
+					y_gps.R[IDX(5,4,6)] = gps_meas.cov[10]; // transpose
+					y_gps.R[IDX(5,5,6)] = gps_meas.cov[11];
+					y_gps.dim = 6;
+					y_gps.measurementType = EKF_SR_GPS;
+
+					EKF_update_GPS_SR(&y_gps);
+				}
+
+				if(xQueueReceive(baro_queue, &baro_meas, 0) == pdTRUE)
+				{
+					EKF_measurement_SR_nav y_baro = {0};
+					y_baro.y[0] = baro_meas.pressure;
+					y_baro.dim = 1;
+					y_baro.measurementType = EKF_SR_BARO;
+
+					EKF_update_baro_alt_SR(&y_baro);
+				}
+
+				float navStates[EKF_NUM_STATES];
+				EKF_get_state_vector(navStates);
+				nav_debug.pos[0] = navStates[0];
+				nav_debug.pos[1] = navStates[1];
+				nav_debug.pos[2] = navStates[2];
+				nav_debug.vel[0] = navStates[3];
+				nav_debug.vel[1] = navStates[4];
+				nav_debug.vel[2] = navStates[5];
+
+				nav_debug.timestamp_ms = HAL_GetTick();
+
+				//mah_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+				nav_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
+
+				xQueueOverwrite(nav_queue, &nav_debug);
+				xSemaphoreGive(telem_semaphore);
 			}
-
-
-			nav_filt(imu_meas.IMUMeasurements,
-					 gps_meas.posNED,
-					 gps_meas.velNED,
-					 quat,
-					 gpsAvailable);
-			gpsAvailable = false;
-
-
-			nav_debug.timestamp_ms = HAL_GetTick();
-			nav_filt_get_pos_vel(nav_debug.pos, nav_debug.vel);
-
-			//mah_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
-			nav_debug.stack = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
-
-			xQueueOverwrite(nav_queue, &nav_debug);
-			xSemaphoreGive(telem_semaphore);
 
 		}
 
@@ -721,54 +614,54 @@ static void form_initial_orientation(float *q)
 
 
 
-static void apply_state_vector_configuration(float *posNED,
-											 float *velNED,
-											 float *q,
-											 float barometerBiasVal)
-{
-	float x0Set[EKF_NUM_NOM_STATES] = {
-			    0.0f, 0.0f, 0.0f,
-				0.0f, 0.0f, 0.0f,
-				q[0], q[1], q[2], q[3],
-				BA_X0, BA_Y0, BA_Z0,
-				BG_X0, BG_Y0, BG_Z0,
-				BM_X0, BM_Y0, BM_Z0,
-				barometerBiasVal
-	    };
-	    EKF_set_state_vector(x0Set);
-}
+//static void apply_state_vector_configuration(float *posNED,
+//											 float *velNED,
+//											 float *q,
+//											 float barometerBiasVal)
+//{
+//	float x0Set[EKF_NUM_NOM_STATES] = {
+//			    0.0f, 0.0f, 0.0f,
+//				0.0f, 0.0f, 0.0f,
+//				q[0], q[1], q[2], q[3],
+//				BA_X0, BA_Y0, BA_Z0,
+//				BG_X0, BG_Y0, BG_Z0,
+//				BM_X0, BM_Y0, BM_Z0,
+//				barometerBiasVal
+//	    };
+//	    EKF_set_state_vector(x0Set);
+//}
 
-static void apply_root_cov_configuration(float *R_GPS)
-{
-	float S0Set[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
-	S0Set[IDX(0, 0, EKF_NUM_ERR_STATES)] = 1.0f;
-	S0Set[IDX(1, 1, EKF_NUM_ERR_STATES)] = 1.0f;
-	S0Set[IDX(2, 2, EKF_NUM_ERR_STATES)] = 1.0f;
-
-	S0Set[IDX(3, 3, EKF_NUM_ERR_STATES)] = 0.1f;
-	S0Set[IDX(4, 4, EKF_NUM_ERR_STATES)] = 0.1f;
-	S0Set[IDX(5, 5, EKF_NUM_ERR_STATES)] = 0.1f;
-
-	S0Set[IDX(6, 6, EKF_NUM_ERR_STATES)] = S0_Q;
-	S0Set[IDX(7, 7, EKF_NUM_ERR_STATES)] = S0_Q;
-	S0Set[IDX(8, 8, EKF_NUM_ERR_STATES)] = S0_Q;
-
-	S0Set[IDX(9, 9, EKF_NUM_ERR_STATES)] = S0_BA;
-	S0Set[IDX(10, 10, EKF_NUM_ERR_STATES)] = S0_BA;
-	S0Set[IDX(11, 11, EKF_NUM_ERR_STATES)] = S0_BA;
-
-	S0Set[IDX(12, 12, EKF_NUM_ERR_STATES)] = S0_BG;
-	S0Set[IDX(13, 13, EKF_NUM_ERR_STATES)] = S0_BG;
-	S0Set[IDX(14, 14, EKF_NUM_ERR_STATES)] = S0_BG;
-
-	S0Set[IDX(15, 15, EKF_NUM_ERR_STATES)] = S0_BM;
-	S0Set[IDX(16, 16, EKF_NUM_ERR_STATES)] = S0_BM;
-	S0Set[IDX(17, 17, EKF_NUM_ERR_STATES)] = S0_BM;
-
-	S0Set[IDX(18, 18, EKF_NUM_ERR_STATES)] = S0_BB;
-
-	EKF_set_root_cov_matrix(S0Set);
-}
+//static void apply_root_cov_configuration(float *R_GPS)
+//{
+//	float S0Set[EKF_NUM_ERR_STATES * EKF_NUM_ERR_STATES] = {0};
+//	S0Set[IDX(0, 0, EKF_NUM_ERR_STATES)] = 1.0f;
+//	S0Set[IDX(1, 1, EKF_NUM_ERR_STATES)] = 1.0f;
+//	S0Set[IDX(2, 2, EKF_NUM_ERR_STATES)] = 1.0f;
+//
+//	S0Set[IDX(3, 3, EKF_NUM_ERR_STATES)] = 0.1f;
+//	S0Set[IDX(4, 4, EKF_NUM_ERR_STATES)] = 0.1f;
+//	S0Set[IDX(5, 5, EKF_NUM_ERR_STATES)] = 0.1f;
+//
+//	S0Set[IDX(6, 6, EKF_NUM_ERR_STATES)] = S0_Q;
+//	S0Set[IDX(7, 7, EKF_NUM_ERR_STATES)] = S0_Q;
+//	S0Set[IDX(8, 8, EKF_NUM_ERR_STATES)] = S0_Q;
+//
+//	S0Set[IDX(9, 9, EKF_NUM_ERR_STATES)] = S0_BA;
+//	S0Set[IDX(10, 10, EKF_NUM_ERR_STATES)] = S0_BA;
+//	S0Set[IDX(11, 11, EKF_NUM_ERR_STATES)] = S0_BA;
+//
+//	S0Set[IDX(12, 12, EKF_NUM_ERR_STATES)] = S0_BG;
+//	S0Set[IDX(13, 13, EKF_NUM_ERR_STATES)] = S0_BG;
+//	S0Set[IDX(14, 14, EKF_NUM_ERR_STATES)] = S0_BG;
+//
+//	S0Set[IDX(15, 15, EKF_NUM_ERR_STATES)] = S0_BM;
+//	S0Set[IDX(16, 16, EKF_NUM_ERR_STATES)] = S0_BM;
+//	S0Set[IDX(17, 17, EKF_NUM_ERR_STATES)] = S0_BM;
+//
+//	S0Set[IDX(18, 18, EKF_NUM_ERR_STATES)] = S0_BB;
+//
+//	EKF_set_root_cov_matrix(S0Set);
+//}
 
 static void form_quat_from_basis(float r[3],
 								 float u[3],

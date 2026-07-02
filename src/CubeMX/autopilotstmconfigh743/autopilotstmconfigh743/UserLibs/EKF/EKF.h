@@ -37,9 +37,9 @@
 #define EKF_Q_2 8
 #define EKF_Q_3 9
 // accelerometer bias (10:12)
-#define EKF_BA_X 10
-#define EKF_BA_Y 11
-#define EKF_BA_Z 12
+#define EKF_BA_X_x 10
+#define EKF_BA_Y_x 11
+#define EKF_BA_Z_x 12
 // gyro bias (13:15)
 #define EKF_BG_X 13
 #define EKF_BG_Y 14
@@ -49,7 +49,7 @@
 #define EKF_BM_Y 17
 #define EKF_BM_Z 18
 // barometer bias (19)
-#define EKF_BB 19
+#define EKF_BB_x 19
 
 // index of imu measurements
 #define ACCEL_X 0
@@ -65,7 +65,7 @@
 #define EKF_NUM_BIAS_STATES 10U
 
 #define EKF_NUM_POSSIBLE_MEASUREMENTS 3U
-#define EKF_GPS_MEAS_DIM 6U
+#define EKF_GPS_MEAS_DIM_x 6U
 #define EKF_MAG_MEAS_DIM 3U
 #define EKF_BARO_MEAS_DIM 1U
 #define EKF_MAX_MEAS_DIM EKF_GPS_MEAS_DIM
@@ -112,10 +112,10 @@
 #define Q12_NUM_NON_ZERO_ELEMENTS 31U
 
 #define EKF_SR_NUM_POSSIBLE_MEASUREMENTS 3U
-#define EKF_SR_GPS_MEAS_DIM 3U // this time, we split the gps measurement into position and velocity
+#define EKF_SR_GPS_MEAS_DIM_x 3U // this time, we split the gps measurement into position and velocity
 #define EKF_SR_MAG_MEAS_DIM 3U
 #define EKF_SR_BARO_MEAS_DIM 1U
-#define EKF_SR_MAX_MEAS_DIM EKF_SR_GPS_MEAS_DIM
+#define EKF_SR_MAX_MEAS_DIM_x EKF_SR_GPS_MEAS_DIM_x
 #define EKF_SR_GPS_MEAS_DIM_2D 2U
 
 // initial values for bias estimates
@@ -174,10 +174,10 @@ typedef enum
 // struct definitions
 typedef struct
 {
-    float y[EKF_SR_MAX_MEAS_DIM];              // value vector of measurement
+    float y[EKF_SR_MAX_MEAS_DIM_x];              // value vector of measurement
     EKF_measurement_type_SR measurementType;   // measurement type
     size_t dim;                             // dimension of y (how many elements aren't padding)
-    float R[EKF_SR_MAX_MEAS_DIM * EKF_SR_MAX_MEAS_DIM];	// root for all except GPS measurements
+    float R[EKF_SR_MAX_MEAS_DIM_x * EKF_SR_MAX_MEAS_DIM_x];	// root for all except GPS measurements
 
 } EKF_measurement_SR;
 

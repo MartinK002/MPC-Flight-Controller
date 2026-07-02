@@ -276,9 +276,9 @@ static inline void EKF_get_sys_jacobian(const float *IMUMeasurements,
     const float dt = EKF_DISC_PERIOD;
 
     // bias corrected accelerometer measurements on x y and z axes
-    float fc1 = (IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X]);
-    float fc2 = (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y]);
-    float fc3 = (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z]);
+    float fc1 = (IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X_x]);
+    float fc2 = (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y_x]);
+    float fc3 = (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z_x]);
 
     float r11dt = cache->r11*dt;
     float r12dt = cache->r12*dt;
@@ -387,9 +387,9 @@ static inline void EKF_prior_update_xhat(const float *IMUMeasurements,
 
     /* Velocity update */
     // \dot{v} = R_body^NED(q) * (f_meas - b_a) + g
-    float fc[3] = {(IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X]),
-                   (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y]),
-                   (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z])};
+    float fc[3] = {(IMUMeasurements[ACCEL_X] - x_hat0[EKF_BA_X_x]),
+                   (IMUMeasurements[ACCEL_Y] - x_hat0[EKF_BA_Y_x]),
+                   (IMUMeasurements[ACCEL_Z] - x_hat0[EKF_BA_Z_x])};
 
     float r11 = cache->r11;
     float r12 = cache->r12;
@@ -444,7 +444,7 @@ static inline void EKF_prior_update_xhat(const float *IMUMeasurements,
 
     /* Bias update */
     // bias derivatives are 0, holding previous values
-    for(size_t i = EKF_BA_X; i < EKF_BB + 1; i++)
+    for(size_t i = EKF_BA_X_x; i < EKF_BB_x + 1; i++)
         x_hat[i] = x_hat0[i];
 
     memcpy(x_hat0, x_hat, sizeof(x_hat));
@@ -719,14 +719,14 @@ EKF_status_enum EKF_innovateSR(const EKF_measurement_SR *singleMeasurement)
 {
 
     // unpack measurements into y
-    float y[EKF_SR_MAX_MEAS_DIM] = {0};
+    float y[EKF_SR_MAX_MEAS_DIM_x] = {0};
     size_t dimY = singleMeasurement->dim;
     for(size_t i = 0; i < dimY; i++)
         y[i] = singleMeasurement->y[i];
 
 
     // get model measurements
-    float y_hat[EKF_SR_MAX_MEAS_DIM] = {0};
+    float y_hat[EKF_SR_MAX_MEAS_DIM_x] = {0};
     EKF_AttitudeCache attitudeTermCache;
     if(singleMeasurement->measurementType == EKF_SR_MEAS_MAG)
     {
@@ -735,7 +735,7 @@ EKF_status_enum EKF_innovateSR(const EKF_measurement_SR *singleMeasurement)
     EKF_get_model_measurements_SR(singleMeasurement, &attitudeTermCache, y_hat);
 
     // get residual
-    float r[EKF_SR_MAX_MEAS_DIM] = {0};
+    float r[EKF_SR_MAX_MEAS_DIM_x] = {0};
     for(size_t i = 0; i < dimY; i++)
         r[i] = y[i] - y_hat[i];
 
@@ -791,32 +791,32 @@ static inline EKF_status_enum EKF_SR_update_GPS_P(const float *r,
 
     // Stacked matrix B
     
-    enum { BDIM_GPS_P = EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES };
+    enum { BDIM_GPS_P = EKF_SR_GPS_MEAS_DIM_x + EKF_NUM_ERR_STATES };
     const size_t Bdim = BDIM_GPS_P; 
     float B[BDIM_GPS_P*BDIM_GPS_P] = {0};
 
-    float rootR[EKF_SR_GPS_MEAS_DIM * EKF_SR_GPS_MEAS_DIM];
-    mat_op_err_enum merr = choleskyUpper(R_GPS_P, rootR, EKF_SR_GPS_MEAS_DIM);
+    float rootR[EKF_SR_GPS_MEAS_DIM_x * EKF_SR_GPS_MEAS_DIM_x];
+    mat_op_err_enum merr = choleskyUpper(R_GPS_P, rootR, EKF_SR_GPS_MEAS_DIM_x);
     if(merr != MATH_ERR_OK)
         return EKF_ERR_CHOL_FAILED;
 
     // forms rootR block
-    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM; i++)
+    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM_x; i++)
     {
-        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM; j++)
+        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM_x; j++)
         {
-            B[IDX(i, j, Bdim)] = rootR[IDX(i, j, EKF_SR_GPS_MEAS_DIM)];
+            B[IDX(i, j, Bdim)] = rootR[IDX(i, j, EKF_SR_GPS_MEAS_DIM_x)];
         }
     }
 
     // forms rootP * H'  block
     // H' is [eye; 0] so product is S0(:, 1:3).
     // Because S0 is upper triangular, we just need to paste S0(1:3, 1:3)
-    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM; i++)
+    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM_x; i++)
     {
-        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM; j++)
+        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM_x; j++)
         {
-            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM_x, j, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
         }
     }
 
@@ -826,23 +826,23 @@ static inline EKF_status_enum EKF_SR_update_GPS_P(const float *r,
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
         {
-            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM_x, j + EKF_SR_GPS_MEAS_DIM_x, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
         }
     }
 
     // this gives the matrix
     // [rootY rootY*K'; 
     //    0   rootPnew (SNew)]
-    propagate_cov_SR(B, Bdim, Bdim, EKF_SR_GPS_MEAS_DIM, 2*EKF_SR_GPS_MEAS_DIM - 1, 0, EKF_SR_GPS_MEAS_DIM - 1);
+    propagate_cov_SR(B, Bdim, Bdim, EKF_SR_GPS_MEAS_DIM_x, 2*EKF_SR_GPS_MEAS_DIM_x - 1, 0, EKF_SR_GPS_MEAS_DIM_x - 1);
 
-    update_states_SR(r, B, EKF_SR_GPS_MEAS_DIM, Bdim);
+    update_states_SR(r, B, EKF_SR_GPS_MEAS_DIM_x, Bdim);
 
     // we extract rootPnew (SNew)
     for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
         {
-            S0[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)];
+            S0[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_GPS_MEAS_DIM_x, j + EKF_SR_GPS_MEAS_DIM_x, Bdim)];
         }
     }
 
@@ -921,32 +921,32 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *r,
 {
 
     // Stacked matrix B
-    enum { BDIM_GPS_V = EKF_SR_GPS_MEAS_DIM + EKF_NUM_ERR_STATES };
+    enum { BDIM_GPS_V = EKF_SR_GPS_MEAS_DIM_x + EKF_NUM_ERR_STATES };
     const size_t Bdim = BDIM_GPS_V;
     float B[BDIM_GPS_V*BDIM_GPS_V] = {0};
 
-    float rootR[EKF_SR_GPS_MEAS_DIM * EKF_SR_GPS_MEAS_DIM];
-    mat_op_err_enum merr = choleskyUpper(R_GPS_V, rootR, EKF_SR_GPS_MEAS_DIM);
+    float rootR[EKF_SR_GPS_MEAS_DIM_x * EKF_SR_GPS_MEAS_DIM_x];
+    mat_op_err_enum merr = choleskyUpper(R_GPS_V, rootR, EKF_SR_GPS_MEAS_DIM_x);
     if(merr != MATH_ERR_OK)
         return EKF_ERR_CHOL_FAILED;
 
     // forms rootR block
-    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM; i++)
+    for(size_t i = 0; i < EKF_SR_GPS_MEAS_DIM_x; i++)
     {
-        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM; j++)
+        for(size_t j = i; j < EKF_SR_GPS_MEAS_DIM_x; j++)
         {
-            B[IDX(i, j, Bdim)] = rootR[IDX(i, j, EKF_SR_GPS_MEAS_DIM)];
+            B[IDX(i, j, Bdim)] = rootR[IDX(i, j, EKF_SR_GPS_MEAS_DIM_x)];
         }
     }
 
     // forms rootP * H'  block
     // H' is [0;eye; 0] so product is S0(:, 4:6).
     // Because S0 is upper triangular, we just need to paste S0(1:6, 4:6)
-    for(size_t i = 0; i < 2*EKF_SR_GPS_MEAS_DIM; i++)
+    for(size_t i = 0; i < 2*EKF_SR_GPS_MEAS_DIM_x; i++)
     {
-        for(size_t j = 0; j < EKF_SR_GPS_MEAS_DIM; j++)
+        for(size_t j = 0; j < EKF_SR_GPS_MEAS_DIM_x; j++)
         {
-            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j, Bdim)] = S0[IDX(i, j + EKF_SR_GPS_MEAS_DIM, EKF_NUM_ERR_STATES)];
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM_x, j, Bdim)] = S0[IDX(i, j + EKF_SR_GPS_MEAS_DIM_x, EKF_NUM_ERR_STATES)];
         }
     }
 
@@ -956,7 +956,7 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *r,
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
         {
-            B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
+            B[IDX(i + EKF_SR_GPS_MEAS_DIM_x, j + EKF_SR_GPS_MEAS_DIM_x, Bdim)] = S0[IDX(i, j, EKF_NUM_ERR_STATES)];
         }
     }
 
@@ -964,16 +964,16 @@ static inline EKF_status_enum EKF_SR_update_GPS_V(const float *r,
     // [rootY rootY*K'; 
     //    0   rootPnew (SNew)]
     //mat_op_err_enum merr = qr_givens(B, Bdim, Bdim);
-    propagate_cov_SR(B, Bdim, Bdim, EKF_SR_GPS_MEAS_DIM, 3*EKF_SR_GPS_MEAS_DIM - 1, 0, EKF_SR_GPS_MEAS_DIM - 1);
+    propagate_cov_SR(B, Bdim, Bdim, EKF_SR_GPS_MEAS_DIM_x, 3*EKF_SR_GPS_MEAS_DIM_x - 1, 0, EKF_SR_GPS_MEAS_DIM_x - 1);
 
-    update_states_SR(r, B, EKF_SR_GPS_MEAS_DIM, Bdim);
+    update_states_SR(r, B, EKF_SR_GPS_MEAS_DIM_x, Bdim);
 
     // we extract rootPnew (SNew)
     for(size_t i = 0; i < EKF_NUM_ERR_STATES; i++)
     {
         for(size_t j = i; j < EKF_NUM_ERR_STATES; j++)
         {
-            S0[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_GPS_MEAS_DIM, j + EKF_SR_GPS_MEAS_DIM, Bdim)];
+            S0[IDX(i, j, EKF_NUM_ERR_STATES)] = B[IDX(i + EKF_SR_GPS_MEAS_DIM_x, j + EKF_SR_GPS_MEAS_DIM_x, Bdim)];
         }
     }
 
@@ -1288,7 +1288,7 @@ static inline void update_states_SR(const float *r,
     //   0   rootPnew (SNew)]
     // first we solve rootY' * w = r
     // rootY' is lower triangular
-    float w[EKF_SR_MAX_MEAS_DIM] = {0};
+    float w[EKF_SR_MAX_MEAS_DIM_x] = {0};
     float x_hatNew[EKF_NUM_NOM_STATES] = {0};
     for(size_t i = 0; i < measDim; i++)
     {   
@@ -1337,7 +1337,7 @@ static inline void update_states_SR(const float *r,
     
     
     // update biases
-    for(size_t i = EKF_BA_X; i < EKF_NUM_NOM_STATES; i++)
+    for(size_t i = EKF_BA_X_x; i < EKF_NUM_NOM_STATES; i++)
         x_hatNew[i] = x_hat0[i] + deltaX[i-1];  // nominal bias states (10:19), bias error states (9:18)
     
     memcpy(x_hat0, x_hatNew, sizeof(x_hatNew));

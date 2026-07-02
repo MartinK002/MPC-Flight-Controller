@@ -89,26 +89,20 @@
 // SR EKF
 typedef enum
 {
-    EKF_SR_OK_NO_MEAS,
-    EKF_SR_MEAS_GPS_P,
-    EKF_SR_MEAS_GPS_V,
-	EKF_SR_MEAS_GPS_P_2D,
-	EKF_SR_MEAS_GPS_V_2D,
-    EKF_SR_MEAS_MAG,
-    EKF_SR_MEAS_BARO,
-	EKF_SR_MEAS_GPS
+    EKF_SR_BARO,
+	EKF_SR_GPS
 
-} EKF_measurement_type_SR;
+} EKF_measurement_type_SR_nav;
 
 // struct definitions
 typedef struct
 {
     float y[EKF_SR_MAX_MEAS_DIM];              // value vector of measurement
-    EKF_measurement_type_SR measurementType;   // measurement type
+    EKF_measurement_type_SR_nav measurementType;   // measurement type
     size_t dim;                             // dimension of y (how many elements aren't padding)
     float R[EKF_SR_MAX_MEAS_DIM * EKF_SR_MAX_MEAS_DIM];	// root for all except GPS measurements
 
-} EKF_measurement_SR;
+} EKF_measurement_SR_nav;
 
 typedef enum
 {
@@ -117,12 +111,17 @@ typedef enum
 } EKF_status_enum_nav;
 
 EKF_status_enum_nav EKF_propagateSR_nav(const float *IMUMeasurements,
-									const float *quat);
+									    const float *quat);
 
-EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR *singleMeasurement);
+EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR_nav *singleMeasurement);
 
-EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR *singleMeasurement);
+EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR_nav *singleMeasurement);
 
-EKF_status_enum_nav EKF_update_baro_alt_SR(const EKF_measurement_SR *singleMeasurement);
+EKF_status_enum_nav EKF_update_baro_alt_SR(const EKF_measurement_SR_nav *singleMeasurement);
+
+void EKF_set_state_vector(float *xSet);
+void EKF_get_state_vector(float *xGet);
+void EKF_set_cov_root(float *SSet);
+void EKF_get_cov_root(float *SGet);
 
 #endif

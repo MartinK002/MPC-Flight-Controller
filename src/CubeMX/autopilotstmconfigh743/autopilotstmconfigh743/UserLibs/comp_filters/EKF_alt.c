@@ -5,19 +5,19 @@ static float x_hat0[EKF_NUM_STATES] = {0};
 static float S0[EKF_NUM_STATES * EKF_NUM_STATES] = {0};
 
 static const float Q12[EKF_NUM_STATES] = {
-		1e-2,
-		1e-2,
-		1e-2,
+		1e-1f,
+		1e-1f,
+		1e-2f,
 
-		1e-2,
-		1e-2,
-		1e-2,
+		1e-2f,
+		1e-2f,
+		1e-2f,
 
-		1e-4,
-		1e-4,
-		1e-4,
+		1e-4f,
+		1e-4f,
+		1e-4f,
 
-		1e-1
+		1e-1f
 };
 static const float rootR_baro = 8.6184f;
 static const float rootR_baro_alt = 1.0f;
@@ -137,7 +137,7 @@ static inline void EKF_prior_update_states_nav(const float *IMUMeasurements,
 	float dt = EKF_DISC_PERIOD_NAV;
 	// rotate corrected accel measurement into NED frame
 	float vdot[3];
-	float accel[3] = {IMUMeasurements[0] - x_hat0[7], IMUMeasurements[1] - x_hat0[8], IMUMeasurements[2] - x_hat0[9]};
+	float accel[3] = {IMUMeasurements[0] - x_hat0[6], IMUMeasurements[1] - x_hat0[7], IMUMeasurements[2] - x_hat0[8]};
 	float accelNED[3];
 
 	mat_mul(rotm, accel, accelNED, 3, 3, 3, 1);
@@ -293,7 +293,7 @@ EKF_status_enum_nav EKF_propagateSR_nav(const float *IMUMeasurements,
 
 }
 
-EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR *singleMeasurement)
+EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR_nav *singleMeasurement)
 {
 
 	// get residual
@@ -371,7 +371,7 @@ EKF_status_enum_nav EKF_update_GPS_SR(const EKF_measurement_SR *singleMeasuremen
 }
 
 
-EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR *singleMeasurement)
+EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR_nav *singleMeasurement)
 {
 
 	// get residual
@@ -436,12 +436,12 @@ EKF_status_enum_nav EKF_update_baro_SR(const EKF_measurement_SR *singleMeasureme
 }
 
 
-EKF_status_enum_nav EKF_update_baro_alt_SR(const EKF_measurement_SR *singleMeasurement)
+EKF_status_enum_nav EKF_update_baro_alt_SR(const EKF_measurement_SR_nav *singleMeasurement)
 {
 
 	// get residual
 	float r[EKF_SR_MAX_MEAS_DIM] = {0};
-	float y_hat = x_hat0[2];
+	float y_hat = x_hat0[2] + x_hat0[9];
 	//float c1 = TEMP_LAPSE/T0;
 	float oneOverc1 = T0/TEMP_LAPSE;
 	//float c2 = ACCEL_DUE_GRAV/(GAS_CONST*TEMP_LAPSE);
